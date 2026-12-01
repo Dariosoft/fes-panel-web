@@ -79,6 +79,24 @@
               Catálogo
             </a>
           </li>
+          <li>
+            <a
+              routerLink="/sales"
+              routerLinkActive="bg-accent text-on-accent"
+              class="inline-flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm font-medium text-on-primary transition-colors duration-200 ease-out hover:bg-white/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+              (click)="closeMenu()"
+            >
+              <lucide-icon [img]="salesIcon" [size]="18" aria-hidden="true" />
+              Ventas
+              @if (feed.unread() > 0) {
+                <span
+                  class="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium text-on-accent"
+                >
+                  {{ feed.unread() }}
+                </span>
+              }
+            </a>
+          </li>
           @if (session.authenticated()) {
             <li>
               <a
@@ -156,6 +174,27 @@
               <span [ngClass]="collapsed() ? 'md:hidden' : ''">Catálogo</span>
             </a>
           </li>
+          <li>
+            <a
+              routerLink="/sales"
+              routerLinkActive="bg-accent text-on-accent"
+              class="inline-flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm font-medium text-on-primary transition-colors duration-200 ease-out hover:bg-white/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+              [ngClass]="collapsed() ? 'md:justify-center md:px-0' : ''"
+              [attr.aria-label]="collapsed() ? 'Ventas' : null"
+              [title]="collapsed() ? 'Ventas' : ''"
+            >
+              <lucide-icon [img]="salesIcon" [size]="18" aria-hidden="true" />
+              <span [ngClass]="collapsed() ? 'md:hidden' : ''">Ventas</span>
+              @if (feed.unread() > 0) {
+                <span
+                  class="inline-flex min-w-5 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 font-mono text-[10px] font-medium text-on-accent"
+                  [ngClass]="collapsed() ? 'md:ml-1' : 'ml-auto'"
+                >
+                  {{ feed.unread() }}
+                </span>
+              }
+            </a>
+          </li>
           @if (session.authenticated()) {
             <li>
               <a
@@ -189,4 +228,36 @@
   <main class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 pt-4 md:px-6 md:pt-6">
     <router-outlet />
   </main>
+
+  @if (feed.toast(); as toast) {
+    <div
+      class="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-4 sm:w-80"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="flex items-start gap-3 rounded-md border border-accent bg-card p-3 shadow-lg">
+        <div class="min-w-0 flex-1">
+          <p class="font-mono text-xs tracking-widest text-accent uppercase">Nuevo evento</p>
+          <p class="mt-1 text-sm font-medium text-foreground">{{ toastLabel() }}</p>
+          <p class="mt-1 text-xs text-muted-foreground">Pedido #{{ shortId(toast.orderId) }}</p>
+          <button
+            type="button"
+            class="mt-2 text-xs font-medium text-accent underline focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            (click)="openToast()"
+          >
+            Ver en ventas
+          </button>
+        </div>
+        <button
+          type="button"
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-foreground transition-colors duration-200 ease-out hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+          aria-label="Cerrar notificación"
+          title="Cerrar notificación"
+          (click)="dismissToast()"
+        >
+          <lucide-icon [img]="closeIcon" [size]="16" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  }
 </div>

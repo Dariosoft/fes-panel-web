@@ -33,6 +33,11 @@ export const routes: Routes = [
     canDeactivate: [shopUnsavedChangesGuard],
   },
   {
+    path: 'sales',
+    loadComponent: () => import('./views/sales/sales').then((module) => module.SalesView),
+    title: 'Ventas | Friendly E-Shop',
+  },
+  {
     path: '**',
     redirectTo: '',
   },

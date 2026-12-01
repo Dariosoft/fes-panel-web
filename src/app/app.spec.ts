@@ -84,4 +84,13 @@ describe('App routes', () => {
     expect(document.title).toBe('Mi tienda | Friendly E-Shop');
     expect(document.body.textContent).toContain('Iniciá sesión para gestionar tu tienda.');
   });
+
+  it('opens the sales route and invites anonymous visitors to sign in', async () => {
+    configure(false);
+
+    await RouterTestingHarness.create('/sales');
+
+    expect(document.title).toBe('Ventas | Friendly E-Shop');
+    expect(document.body.textContent).toContain('Iniciá sesión para ver tus ventas');
+  });
 });
