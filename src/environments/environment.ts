@@ -1,3 +1,3 @@
 export const environment = {
-  apiBaseUrl: 'https://api.friendly-e-shop.duckdns.org',
+  apiBaseUrl: 'https://api.friendly-e-shop.cloud',
 };
