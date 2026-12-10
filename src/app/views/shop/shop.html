@@ -64,64 +64,188 @@
       }
 
       <form id="shop-form" class="flex flex-col gap-5" [formGroup]="form" (ngSubmit)="save()">
-        <div class="flex flex-col gap-2">
-          <label for="shop-name" class="text-sm font-medium text-foreground">Nombre</label>
-          <input
-            id="shop-name"
-            type="text"
-            formControlName="name"
-            aria-describedby="shop-name-help"
-            class="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-          />
-          <p id="shop-name-help" class="text-xs text-muted-foreground">
-            Entre 1 y 80 caracteres.
-          </p>
-          @if (form.controls.name.touched && form.controls.name.invalid) {
-            <p class="text-xs text-destructive" role="alert">
-              Ingresá el nombre de tu tienda (entre 1 y 80 caracteres).
-            </p>
-          }
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,38%)] lg:items-start">
+          <div class="flex min-w-0 flex-col gap-5">
+            <div class="flex flex-col gap-2">
+              <label for="shop-name" class="text-sm font-medium text-foreground">Nombre</label>
+              <input
+                id="shop-name"
+                type="text"
+                formControlName="name"
+                aria-describedby="shop-name-help"
+                class="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+              />
+              <p id="shop-name-help" class="text-xs text-muted-foreground">
+                Entre 1 y 80 caracteres.
+              </p>
+              @if (form.controls.name.touched && form.controls.name.invalid) {
+                <p class="text-xs text-destructive" role="alert">
+                  Ingresá el nombre de tu tienda (entre 1 y 80 caracteres).
+                </p>
+              }
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label for="shop-description" class="text-sm font-medium text-foreground">
+                Descripción <span class="text-muted-foreground">(opcional)</span>
+              </label>
+              <div class="shop-description-editor">
+                <quill-editor
+                  id="shop-description"
+                  formControlName="description"
+                  theme="snow"
+                  [modules]="descriptionModules"
+                  [placeholder]="descriptionPlaceholder"
+                ></quill-editor>
+              </div>
+            </div>
+
+            <fieldset
+              formGroupName="theme"
+              class="flex flex-col gap-4 rounded-md border border-border p-4"
+            >
+              <legend class="px-1 text-sm font-medium text-foreground">Apariencia</legend>
+
+              <div class="flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-sm font-medium text-foreground">Colores del tema</p>
+                  <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                    (click)="restoreColors()"
+                  >
+                    Restaurar colores
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+                  @for (color of colorFields; track color.key) {
+                    <div class="flex min-w-0 flex-col gap-2 rounded-md border border-border p-2.5">
+                      <label
+                        [for]="'shop-color-' + color.key"
+                        class="text-xs font-medium text-foreground"
+                      >
+                        {{ color.label }}
+                      </label>
+                      <div class="flex min-w-0 items-center gap-2">
+                        <input
+                          type="color"
+                          [value]="form.controls.theme.controls[color.key].value"
+                          [attr.aria-label]="'Elegir ' + color.label"
+                          (input)="onColorPicked(color.key, $event)"
+                          class="size-9 shrink-0 cursor-pointer rounded-md border border-border bg-background p-0.5"
+                        />
+                        <input
+                          [id]="'shop-color-' + color.key"
+                          type="text"
+                          [formControlName]="color.key"
+                          [attr.aria-describedby]="
+                            form.controls.theme.controls[color.key].touched &&
+                            form.controls.theme.controls[color.key].invalid
+                              ? 'shop-color-' + color.key + '-error'
+                              : null
+                          "
+                          placeholder="#rrggbb"
+                          class="min-h-9 w-full min-w-0 rounded-md border border-border bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                        />
+                      </div>
+                      <div class="flex flex-wrap gap-1">
+                        @for (preset of colorPresets[color.key]; track preset) {
+                          <button
+                            type="button"
+                            [style.background-color]="preset"
+                            [attr.aria-label]="'Usar ' + preset + ' para ' + color.label"
+                            [attr.title]="preset"
+                            class="size-5 rounded-full border border-border focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                            (click)="applyColor(color.key, preset)"
+                          ></button>
+                        }
+                      </div>
+                      @if (
+                        form.controls.theme.controls[color.key].touched &&
+                        form.controls.theme.controls[color.key].invalid
+                      ) {
+                        <p
+                          [id]="'shop-color-' + color.key + '-error'"
+                          class="text-xs text-destructive"
+                          role="alert"
+                        >
+                          {{ hexColorError }}
+                        </p>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <p class="text-sm font-medium text-foreground">Logo de la tienda</p>
+                <input
+                  #logoInput
+                  id="shop-logo"
+                  type="file"
+                  [accept]="logoAccept"
+                  aria-describedby="shop-logo-help"
+                  class="hidden"
+                  (change)="onLogoSelected($event)"
+                />
+                <div class="flex flex-wrap items-center gap-3">
+                  @if (previewLogoUrl(); as logoUrl) {
+                    <img
+                      [src]="logoUrl"
+                      alt="Vista previa del logo"
+                      class="size-16 shrink-0 rounded-md border border-border object-contain"
+                    />
+                    @if (hasLogoOption()) {
+                      <button
+                        type="button"
+                        aria-label="Quitar logo"
+                        title="Quitar logo"
+                        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-destructive text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                        (click)="removeLogo()"
+                      >
+                        <lucide-icon [img]="trashIcon" [size]="18" aria-hidden="true" />
+                      </button>
+                    }
+                  } @else {
+                    <p
+                      class="flex size-16 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-center text-xs text-muted-foreground"
+                    >
+                      Sin logo
+                    </p>
+                  }
+                  <button
+                    type="button"
+                    aria-label="Elegir archivo de logo"
+                    class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md border border-border bg-muted px-3 text-sm font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                    (click)="logoInput.click()"
+                  >
+                    Elegir archivo
+                  </button>
+                  <span class="text-xs text-muted-foreground">
+                    {{ pendingLogoFile()?.name ?? 'Ningún archivo seleccionado' }}
+                  </span>
+                </div>
+                <p id="shop-logo-help" class="text-xs text-muted-foreground">
+                  PNG, JPG o WebP de hasta 2 MB.
+                </p>
+                @if (logoError()) {
+                  <p class="text-xs text-destructive" role="alert">{{ logoError() }}</p>
+                }
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="min-w-0">
+            <app-shop-preview
+              [name]="previewName()"
+              [description]="previewDescription()"
+              [logoUrl]="previewLogoUrl()"
+              [theme]="previewTheme()"
+            />
+          </div>
         </div>
 
-        <div class="flex flex-col gap-2">
-          <label for="shop-description" class="text-sm font-medium text-foreground">
-            Descripción <span class="text-muted-foreground">(opcional)</span>
-          </label>
-          <textarea
-            id="shop-description"
-            formControlName="description"
-            maxlength="1000"
-            rows="5"
-            aria-describedby="shop-description-help"
-            class="min-h-32 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-          ></textarea>
-          <p id="shop-description-help" class="text-xs text-muted-foreground">
-            Máximo 1000 caracteres.
-          </p>
-          @if (form.controls.description.touched && form.controls.description.invalid) {
-            <p class="text-xs text-destructive" role="alert">
-              La descripción no puede superar los 1000 caracteres.
-            </p>
-          }
-        </div>
-
-        @if (store.saveError()) {
-          <p
-            class="rounded-md border border-destructive bg-card px-3 py-2 text-sm text-foreground"
-            role="alert"
-          >
-            {{ store.saveError() }}
-          </p>
-        }
-
-        @if (store.saved() && !hasUnsavedChanges()) {
-          <p
-            class="rounded-md border border-accent bg-card px-3 py-2 text-sm text-foreground"
-            role="status"
-          >
-            Guardaste los datos de tu tienda.
-          </p>
-        }
       </form>
     }
   }

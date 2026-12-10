@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+import { DEFAULT_SHOP_THEME } from '../../constants/shop-theme';
 import { Shop } from '../../models/shop';
-import { PanelShop } from './panel-shop';
+import { PanelShop, ShopSaveInput } from './panel-shop';
 import { SHOP_LOAD_ERROR_MESSAGE, SHOP_SAVE_ERROR_MESSAGE, ShopStore } from './shop-store';
 
 describe('ShopStore', () => {
@@ -11,7 +12,19 @@ describe('ShopStore', () => {
     save: ReturnType<typeof vi.fn>;
   };
 
-  const shop: Shop = { name: 'Mi tienda', description: 'Productos artesanales' };
+  const shop: Shop = {
+    name: 'Mi tienda',
+    description: 'Productos artesanales',
+    theme: DEFAULT_SHOP_THEME,
+    logoUrl: null,
+  };
+  const saveInput: ShopSaveInput = {
+    name: 'Mi tienda',
+    description: 'Productos artesanales',
+    theme: DEFAULT_SHOP_THEME,
+    logoFile: null,
+    removeLogo: false,
+  };
 
   beforeEach(() => {
     panelShop = { get: vi.fn(), save: vi.fn() };
@@ -68,17 +81,40 @@ describe('ShopStore', () => {
     panelShop.save.mockReturnValue(response.asObservable());
     let emitted: Shop | undefined;
 
-    store.save(shop).subscribe((saved) => (emitted = saved));
+    store.save(saveInput).subscribe((saved) => (emitted = saved));
     expect(store.saving()).toBe(true);
 
     response.next(shop);
     response.complete();
 
-    expect(panelShop.save).toHaveBeenCalledWith(shop);
+    expect(panelShop.save).toHaveBeenCalledWith(saveInput);
     expect(store.saving()).toBe(false);
     expect(store.saved()).toBe(true);
     expect(store.shop()).toEqual(shop);
     expect(emitted).toEqual(shop);
+  });
+
+  it('saves the appearance and exposes the returned theme and logo', () => {
+    const themedShop: Shop = {
+      ...shop,
+      theme: { ...DEFAULT_SHOP_THEME, primary: '#000000' },
+      logoUrl: 'https://cdn.example/logo.png',
+    };
+    const logoFile = new File(['logo'], 'logo.png', { type: 'image/png' });
+    panelShop.save.mockReturnValue(of(themedShop));
+    let emitted: Shop | undefined;
+
+    store
+      .save({ ...saveInput, theme: themedShop.theme, logoFile })
+      .subscribe((saved) => (emitted = saved));
+
+    expect(panelShop.save).toHaveBeenCalledWith(
+      expect.objectContaining({ theme: themedShop.theme, logoFile }),
+    );
+    expect(store.saving()).toBe(false);
+    expect(store.saved()).toBe(true);
+    expect(store.shop()).toEqual(themedShop);
+    expect(emitted).toEqual(themedShop);
   });
 
   it('keeps the loaded shop and reports an error when saving fails', () => {
@@ -89,7 +125,13 @@ describe('ShopStore', () => {
     let errored = false;
 
     store
-      .save({ name: 'Otra tienda', description: null })
+      .save({
+        name: 'Otra tienda',
+        description: null,
+        theme: DEFAULT_SHOP_THEME,
+        logoFile: null,
+        removeLogo: false,
+      })
       .subscribe({ error: () => (errored = true) });
 
     expect(errored).toBe(true);

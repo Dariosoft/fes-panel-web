@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, tap, throwError } from 'rxjs';
 import { Shop } from '../../models/shop';
-import { PanelShop } from './panel-shop';
+import { PanelShop, ShopSaveInput } from './panel-shop';
 
 export const SHOP_LOAD_ERROR_MESSAGE = 'No pudimos cargar tu tienda. Intentá de nuevo.';
 export const SHOP_SAVE_ERROR_MESSAGE = 'No pudimos guardar tu tienda. Intentá de nuevo.';
@@ -49,12 +49,12 @@ export class ShopStore {
     this.load();
   }
 
-  save(shop: Shop): Observable<Shop> {
+  save(input: ShopSaveInput): Observable<Shop> {
     this.savingSignal.set(true);
     this.saveErrorSignal.set(null);
     this.savedSignal.set(false);
 
-    return this.panelShop.save(shop).pipe(
+    return this.panelShop.save(input).pipe(
       tap((saved) => {
         this.shopSignal.set(saved);
         this.notFoundSignal.set(false);
