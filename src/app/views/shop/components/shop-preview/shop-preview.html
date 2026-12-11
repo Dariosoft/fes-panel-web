@@ -1,0 +1,58 @@
+<section
+  class="flex w-full min-w-0 flex-col gap-3 rounded-md border border-border bg-card/60 p-4"
+  aria-label="Vista previa de la tienda"
+>
+  <p class="text-sm font-medium text-foreground">Vista previa de la tienda</p>
+
+  <div
+    role="tablist"
+    aria-label="Páginas de la tienda"
+    class="flex flex-wrap gap-2"
+  >
+    @for (tab of tabs; track tab.id) {
+      <button
+        type="button"
+        role="tab"
+        [id]="tabId(tab.id)"
+        [attr.aria-selected]="activeTab() === tab.id"
+        [attr.aria-controls]="panelId(tab.id)"
+        [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+        [class]="tabClass(activeTab() === tab.id)"
+        (click)="selectTab(tab.id)"
+        (keydown)="onTablistKeydown($event)"
+      >
+        {{ tab.label }}
+      </button>
+    }
+  </div>
+
+  @for (tab of tabs; track tab.id) {
+    @if (activeTab() === tab.id) {
+      <div
+        role="tabpanel"
+        [id]="panelId(tab.id)"
+        [attr.aria-labelledby]="tabId(tab.id)"
+        class="mt-2 min-w-0"
+      >
+        <div class="grid min-w-0 gap-4">
+          <app-shop-preview-frame
+            [page]="tab.id"
+            variant="desktop"
+            [name]="name()"
+            [description]="description()"
+            [logoUrl]="logoUrl()"
+            [theme]="theme()"
+          />
+          <app-shop-preview-frame
+            [page]="tab.id"
+            variant="mobile"
+            [name]="name()"
+            [description]="description()"
+            [logoUrl]="logoUrl()"
+            [theme]="theme()"
+          />
+        </div>
+      </div>
+    }
+  }
+</section>

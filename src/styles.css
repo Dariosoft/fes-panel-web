@@ -30,3 +30,128 @@ body {
   min-width: 320px;
   overflow: hidden;
 }
+
+.shop-description-editor quill-editor {
+  display: block;
+  width: 100%;
+}
+
+.shop-description-editor .ql-toolbar.ql-snow,
+.shop-description-editor .ql-container.ql-snow {
+  border-color: var(--color-border);
+}
+
+.shop-description-editor .ql-toolbar.ql-snow {
+  border-top-left-radius: 0.375rem;
+  border-top-right-radius: 0.375rem;
+  background: var(--color-card);
+}
+
+.shop-description-editor .ql-container.ql-snow {
+  border-bottom-left-radius: 0.375rem;
+  border-bottom-right-radius: 0.375rem;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.shop-description-editor .ql-editor {
+  min-height: 10rem;
+}
+
+.shop-description-editor .ql-editor.ql-blank::before {
+  color: var(--color-muted-foreground);
+  font-style: normal;
+}
+
+.shop-description-editor .ql-snow .ql-stroke {
+  stroke: var(--color-foreground);
+}
+
+.shop-description-editor .ql-snow .ql-fill {
+  fill: var(--color-foreground);
+}
+
+.shop-description-editor .ql-snow .ql-picker {
+  color: var(--color-foreground);
+}
+
+.shop-description-editor .ql-snow .ql-picker-options {
+  border-color: var(--color-border);
+  background: var(--color-card);
+}
+
+.shop-description-editor .ql-snow .ql-picker-item {
+  color: var(--color-foreground);
+}
+
+.shop-description-editor .ql-snow.ql-toolbar button:hover .ql-stroke,
+.shop-description-editor .ql-snow.ql-toolbar button.ql-active .ql-stroke {
+  stroke: var(--color-accent);
+}
+
+.shop-description-editor .ql-snow.ql-toolbar button:hover .ql-fill,
+.shop-description-editor .ql-snow.ql-toolbar button.ql-active .ql-fill {
+  fill: var(--color-accent);
+}
+
+.shop-frame__footer {
+  text-align: left;
+}
+
+.shop-frame__footer p {
+  margin: 0 0 0.5em;
+  overflow-wrap: anywhere;
+}
+
+.shop-frame__footer p:last-child {
+  margin-bottom: 0;
+}
+
+.shop-frame__footer ul,
+.shop-frame__footer ol {
+  margin: 0.25em 0;
+  padding-left: 1.25em;
+}
+
+.shop-frame__footer ul {
+  list-style: disc;
+}
+
+.shop-frame__footer ol {
+  list-style: decimal;
+}
+
+.shop-frame__footer a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.shop-frame__footer .ql-align-left {
+  text-align: left;
+}
+
+.shop-frame__footer .ql-align-center {
+  text-align: center;
+}
+
+.shop-frame__footer .ql-align-right {
+  text-align: right;
+}
+
+.shop-frame__footer .ql-align-justify {
+  text-align: justify;
+}
+
+.shop-frame__footer .ql-size-small {
+  font-size: 0.75em;
+}
+
+.shop-frame__footer .ql-size-large {
+  font-size: 1.5em;
+}
+
+.shop-frame__footer .ql-size-huge {
+  font-size: 2.5em;
+}

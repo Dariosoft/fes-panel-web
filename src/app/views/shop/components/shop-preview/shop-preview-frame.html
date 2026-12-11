@@ -1,0 +1,137 @@
+<figure class="flex min-w-0 flex-col gap-2">
+  <figcaption class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+    {{ variantLabel() }}
+  </figcaption>
+
+  <div
+    class="shop-frame"
+    [class.shop-frame--desktop]="variant() === 'desktop'"
+    [class.shop-frame--mobile]="variant() === 'mobile'"
+    [style.--shop-header-bg]="theme().headerBackground"
+    [style.--shop-header-border]="theme().headerBorder"
+    [style.--shop-primary]="theme().primary"
+    [style.--shop-accent]="theme().accent"
+    [style.--shop-component-border]="theme().componentBorder"
+    [style.--shop-header-text]="headerTextColor()"
+    [style.--shop-brand]="brandColor()"
+    [style.--shop-accent-text]="accentTextColor()"
+  >
+    <header class="shop-frame__header">
+      <div class="shop-frame__brand">
+        @if (logoUrl()) {
+          <img class="shop-frame__logo" [src]="logoUrl()" alt="Logo de la tienda" />
+        } @else {
+          <span class="shop-frame__logo shop-frame__logo--placeholder" aria-hidden="true">
+            {{ logoInitial() }}
+          </span>
+        }
+        <span class="shop-frame__shop-name" [style.color]="brandColor()">{{ shopName() }}</span>
+      </div>
+
+      <div class="shop-frame__search">
+        <div class="shop-frame__search-field">
+          <span class="shop-frame__search-placeholder">Buscar productos</span>
+          <span aria-hidden="true" class="shop-frame__search-divider"></span>
+          <span class="shop-frame__search-scope">
+            <span>Solo tienda</span>
+            <span class="shop-frame__checkbox" aria-hidden="true">✓</span>
+          </span>
+        </div>
+        <span class="shop-frame__search-button" aria-hidden="true">
+          <lucide-icon [img]="searchIcon" [size]="16" aria-hidden="true" />
+        </span>
+      </div>
+
+      <div class="shop-frame__account">
+        <span class="shop-frame__account-name" [style.color]="headerTextColor()">
+          Dario Gutierrez
+        </span>
+        <span class="shop-frame__logout">
+          <lucide-icon [img]="logoutIcon" [size]="14" aria-hidden="true" />
+          <span class="shop-frame__logout-label">Salir</span>
+        </span>
+      </div>
+    </header>
+
+    @if (page() === 'catalog') {
+      <main class="shop-frame__catalog">
+        <div class="shop-frame__toolbar">
+          <div class="shop-frame__page-size">
+            <span class="shop-frame__toolbar-label">Productos por página</span>
+            <span class="shop-frame__page-size-control">
+              <span>24</span>
+              <lucide-icon [img]="chevronDownIcon" [size]="12" aria-hidden="true" />
+            </span>
+          </div>
+
+          <nav class="shop-frame__pagination" aria-hidden="true">
+            <span class="shop-frame__pagination-label">Página 4 de 5</span>
+            <span class="shop-frame__pagination-pages">
+              @for (pageNumber of paginationPages; track pageNumber) {
+                <span
+                  class="shop-frame__page-button"
+                  [class.shop-frame__page-button--current]="pageNumber === currentPage"
+                >
+                  {{ pageNumber }}
+                </span>
+              }
+            </span>
+          </nav>
+        </div>
+
+        <div class="shop-frame__grid">
+          @for (product of visibleProducts(); track product.name) {
+            <article class="shop-frame__card">
+              <span
+                class="shop-frame__thumb"
+                [style.background-color]="product.color"
+                aria-hidden="true"
+              >
+                <lucide-icon [img]="product.icon" [size]="26" aria-hidden="true" />
+              </span>
+              <h3 class="shop-frame__product-name">{{ product.name }}</h3>
+              <p class="shop-frame__price">{{ product.price }}</p>
+            </article>
+          }
+        </div>
+
+        @if (safeDescription(); as description) {
+          <footer class="shop-frame__footer" [innerHTML]="description"></footer>
+        }
+      </main>
+    } @else {
+      <main class="shop-frame__detail-page">
+        <span class="shop-frame__back">
+          <lucide-icon [img]="arrowLeftIcon" [size]="14" aria-hidden="true" />
+          Volver al catálogo
+        </span>
+
+        <div class="shop-frame__detail">
+          <div
+            class="shop-frame__detail-media"
+            [style.background-color]="product.color"
+            aria-hidden="true"
+          >
+            <lucide-icon [img]="product.icon" [size]="64" aria-hidden="true" />
+          </div>
+
+          <div class="shop-frame__detail-info">
+            <h3 class="shop-frame__detail-name">{{ product.name }}</h3>
+            <p class="shop-frame__detail-price">{{ product.price }}</p>
+            <p class="shop-frame__detail-stock">{{ product.stock }}</p>
+
+            <div class="shop-frame__detail-description">
+              <p class="shop-frame__detail-heading">Descripción</p>
+              <p class="shop-frame__detail-text">{{ product.description }}</p>
+            </div>
+
+            <div class="shop-frame__shop">
+              <p class="shop-frame__shop-heading">Tienda</p>
+              <p class="shop-frame__shop-name">{{ shopName() }}</p>
+            </div>
+          </div>
+        </div>
+      </main>
+    }
+  </div>
+</figure>
