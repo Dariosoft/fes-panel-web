@@ -62,7 +62,7 @@ function normalizeDescription(value: string | null | undefined): string | null {
     return null;
   }
 
-  const text = html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
+  const text = html.replace(/<[^<>]*>/g, ' ').replace(/&nbsp;/g, ' ').trim();
 
   return text.length > 0 ? html : null;
 }
@@ -365,7 +365,8 @@ export class ShopView implements OnInit {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
+      reader.onerror = () =>
+        reject(reader.error ?? new Error('Failed to read the selected file.'));
       reader.readAsDataURL(file);
     });
   }

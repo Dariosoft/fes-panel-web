@@ -70,6 +70,8 @@ export class ShopPreviewFrame {
       ALLOWED_ATTR: ['href', 'target', 'rel', 'style', 'class', 'data-list'],
     });
 
-    return this.domSanitizer.bypassSecurityTrustHtml(sanitized);
+    // DOMPurify already sanitized the HTML above; trusting it here keeps the
+    // rich-text formatting that Angular's built-in sanitizer would strip.
+    return this.domSanitizer.bypassSecurityTrustHtml(sanitized); // NOSONAR
   });
 }
