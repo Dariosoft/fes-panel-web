@@ -101,6 +101,7 @@ function sameShop(left: Shop | null, right: Shop | null): boolean {
     QuillEditorComponent,
   ],
   templateUrl: './shop.html',
+  styleUrl: './shop.css',
   host: { class: 'flex min-h-0 flex-1 flex-col' },
 })
 export class ShopView implements OnInit {

@@ -1,0 +1,64 @@
+:host ::ng-deep .shop-description-editor quill-editor {
+  display: block;
+  width: 100%;
+}
+
+:host ::ng-deep .shop-description-editor .ql-toolbar.ql-snow,
+:host ::ng-deep .shop-description-editor .ql-container.ql-snow {
+  border-color: var(--color-border);
+}
+
+:host ::ng-deep .shop-description-editor .ql-toolbar.ql-snow {
+  border-top-left-radius: 0.375rem;
+  border-top-right-radius: 0.375rem;
+  background: var(--color-card);
+}
+
+:host ::ng-deep .shop-description-editor .ql-container.ql-snow {
+  border-bottom-left-radius: 0.375rem;
+  border-bottom-right-radius: 0.375rem;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+:host ::ng-deep .shop-description-editor .ql-editor {
+  min-height: 10rem;
+}
+
+:host ::ng-deep .shop-description-editor .ql-editor.ql-blank::before {
+  color: var(--color-muted-foreground);
+  font-style: normal;
+}
+
+:host ::ng-deep .shop-description-editor .ql-snow .ql-stroke {
+  stroke: var(--color-foreground);
+}
+
+:host ::ng-deep .shop-description-editor .ql-snow .ql-fill {
+  fill: var(--color-foreground);
+}
+
+:host ::ng-deep .shop-description-editor .ql-snow .ql-picker {
+  color: var(--color-foreground);
+}
+
+:host ::ng-deep .shop-description-editor .ql-snow .ql-picker-options {
+  border-color: var(--color-border);
+  background: var(--color-card);
+}
+
+:host ::ng-deep .shop-description-editor .ql-snow .ql-picker-item {
+  color: var(--color-foreground);
+}
+
+:host ::ng-deep .shop-description-editor .ql-snow.ql-toolbar button:hover .ql-stroke,
+:host ::ng-deep .shop-description-editor .ql-snow.ql-toolbar button.ql-active .ql-stroke {
+  stroke: var(--color-accent);
+}
+
+:host ::ng-deep .shop-description-editor .ql-snow.ql-toolbar button:hover .ql-fill,
+:host ::ng-deep .shop-description-editor .ql-snow.ql-toolbar button.ql-active .ql-fill {
+  fill: var(--color-accent);
+}
