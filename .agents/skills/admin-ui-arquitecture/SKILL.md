@@ -52,6 +52,14 @@ View hosts only fill the outlet (`flex min-h-0 flex-1 flex-col`) and project con
   `focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring`.
   Do not use positive `outline-offset` there; external outlines are clipped.
 
+## Styling Ownership
+
+- Keep `src/styles.css` for genuinely global concerns: Tailwind import, `@theme` tokens, base `html`/`body` rules, and shared application primitives.
+- Do not add view-, route-, preview-, or form-component-specific selectors to `src/styles.css`. Keep them in the owning component's `styleUrl`/`styles` file next to its template.
+- When styling third-party DOM or HTML injected with `innerHTML`, scope the rules from the owning component with `:host ::ng-deep` (or an equivalent encapsulated mechanism) instead of promoting them to global CSS.
+- Vendor theme imports (for example Quill CSS) may stay in build/global configuration, but feature-specific overrides belong to the feature component.
+- Promote a rule to `src/styles.css` only when it is truly global; otherwise keep encapsulation.
+
 ## Angular State And Navigation
 
 - Keep cross-application Angular building blocks under `core/` by category: `components/`, `services/`, `models/`, `constants/`, `guards/`, `interceptors/`, `directives/`, `pipes/`, `tokens/`, and similar shared concepts.
