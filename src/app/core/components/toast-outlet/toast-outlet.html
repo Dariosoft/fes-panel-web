@@ -1,0 +1,17 @@
+<div
+  class="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex flex-col items-center gap-2 px-4"
+>
+  @for (toast of toasts(); track toast.id) {
+    <div
+      class="pointer-events-auto flex max-w-lg min-w-0 items-center gap-2 rounded-md border bg-card px-4 py-2 text-sm font-medium text-foreground shadow-lg"
+      [class.border-accent]="toast.type === 'success'"
+      [class.border-destructive]="toast.type === 'error'"
+      [class.border-border]="toast.type === 'info'"
+      [attr.role]="toast.type === 'error' ? 'alert' : 'status'"
+      [attr.aria-live]="toast.type === 'error' ? 'assertive' : 'polite'"
+    >
+      <lucide-icon [img]="iconFor(toast.type)" [size]="16" aria-hidden="true" />
+      <span class="min-w-0 break-words">{{ toast.message }}</span>
+    </div>
+  }
+</div>

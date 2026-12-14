@@ -14,12 +14,21 @@ import {
   X,
 } from 'lucide-angular';
 import { SessionBar } from './core/components/session-bar/session-bar';
+import { ToastOutlet } from './core/components/toast-outlet/toast-outlet';
 import { Session } from './core/services/session/session';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [NgClass, RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule, SessionBar],
+  imports: [
+    NgClass,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    LucideAngularModule,
+    SessionBar,
+    ToastOutlet,
+  ],
   templateUrl: './app.html',
   host: {
     class: 'block h-dvh bg-background font-sans text-foreground',
