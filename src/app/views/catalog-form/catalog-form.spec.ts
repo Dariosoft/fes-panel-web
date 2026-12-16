@@ -1,10 +1,13 @@
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { PRODUCT_ORIGIN } from '../../core/constants/product-origin';
 import { PRODUCT_STAGE } from '../../core/constants/product-stage';
 import { CatalogProduct } from '../../core/models/catalog-product';
+import { Category } from '../../core/models/category';
 import { Catalog } from '../../core/services/catalog/catalog';
+import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
 import { CatalogFormView } from './catalog-form';
 
@@ -15,6 +18,14 @@ describe('CatalogFormView', () => {
     save: ReturnType<typeof vi.fn>;
   };
   let navigate: ReturnType<typeof vi.fn>;
+  let categoriesStore: {
+    sortedCategories: WritableSignal<readonly Category[]>;
+    loading: WritableSignal<boolean>;
+    loadError: WritableSignal<string | null>;
+    load: ReturnType<typeof vi.fn>;
+    retry: ReturnType<typeof vi.fn>;
+    upsert: ReturnType<typeof vi.fn>;
+  };
 
   const buildProduct = (overrides: Partial<CatalogProduct>): CatalogProduct => ({
     id: 'product-1',
@@ -22,6 +33,7 @@ describe('CatalogFormView', () => {
     price: 1500,
     currency: 'ARS',
     description: null,
+    category: null,
     stage: PRODUCT_STAGE.draft,
     owned: false,
     origin: PRODUCT_ORIGIN.local,
@@ -40,6 +52,7 @@ describe('CatalogFormView', () => {
         },
         { provide: Session, useValue: { authenticated: () => authenticated } },
         { provide: Catalog, useValue: catalog },
+        { provide: CategoriesStore, useValue: categoriesStore },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -51,6 +64,14 @@ describe('CatalogFormView', () => {
     catalog = {
       getProduct: vi.fn(() => of(undefined)),
       save: vi.fn(() => of(buildProduct({}))),
+    };
+    categoriesStore = {
+      sortedCategories: signal<readonly Category[]>([]),
+      loading: signal(false),
+      loadError: signal<string | null>(null),
+      load: vi.fn(),
+      retry: vi.fn(),
+      upsert: vi.fn(),
     };
   });
 
@@ -234,5 +255,184 @@ describe('CatalogFormView', () => {
 
     expect(fixture.componentInstance.form.value.description).toBe('Mate de madera');
     expect(fixture.nativeElement.textContent).toContain('No se pudo guardar el producto.');
+  });
+
+  it('hides the category selector and skips category loading without a session', async () => {
+    await configure(null, false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-category-selector')).toBeNull();
+    expect(categoriesStore.load).not.toHaveBeenCalled();
+  });
+
+  it('shows the category selector for a new product with a session', async () => {
+    await configure(null, true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-category-selector')).not.toBeNull();
+    expect(categoriesStore.load).toHaveBeenCalled();
+  });
+
+  it('hides the category selector for a local ownerless product with a session', async () => {
+    catalog.getProduct = vi.fn(() =>
+      of(buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false })),
+    );
+    await configure('local-1', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-category-selector')).toBeNull();
+    expect(categoriesStore.load).not.toHaveBeenCalled();
+  });
+
+  it('shows the category selector for an owned server product with a session', async () => {
+    catalog.getProduct = vi.fn(() =>
+      of(buildProduct({ id: 'server-1', origin: PRODUCT_ORIGIN.server, owned: true })),
+    );
+    await configure('server-1', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-category-selector')).not.toBeNull();
+    expect(categoriesStore.load).toHaveBeenCalled();
+  });
+
+  it('reflects category loading and error states and retries from the selector', async () => {
+    categoriesStore.loading.set(true);
+    await configure(null, true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Cargando categorías…');
+
+    categoriesStore.loading.set(false);
+    categoriesStore.loadError.set('No pudimos cargar tus categorías. Intentá de nuevo.');
+    fixture.detectChanges();
+
+    const retryButton = (
+      Array.from(
+        fixture.nativeElement.querySelectorAll('app-category-selector button'),
+      ) as HTMLButtonElement[]
+    ).find((button) => button.textContent?.trim() === 'Reintentar') as HTMLButtonElement;
+    retryButton.click();
+
+    expect(categoriesStore.retry).toHaveBeenCalled();
+  });
+
+  it('preloads the product category when editing', async () => {
+    const category: Category = { id: 'c1', name: 'Mates' };
+    catalog.getProduct = vi.fn(() =>
+      of(
+        buildProduct({
+          id: 'server-1',
+          origin: PRODUCT_ORIGIN.server,
+          owned: true,
+          category,
+        }),
+      ),
+    );
+    await configure('server-1', true);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedCategory()).toEqual(category);
+    expect(fixture.componentInstance.categoryQuery()).toBe('Mates');
+    const input = fixture.nativeElement.querySelector(
+      '#category-selector-input',
+    ) as HTMLInputElement;
+    expect(input.value).toBe('Mates');
+  });
+
+  it('sends categoryId when an existing category is selected', async () => {
+    await configure(null, true);
+    fixture.componentInstance.onCategorySelected({ id: 'c1', name: 'Mates' });
+    fixture.componentInstance.form.patchValue({ name: 'Mate', price: 1500 });
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    const payload = catalog.save.mock.calls[0][0];
+    expect(payload.categoryId).toBe('c1');
+    expect(payload.categoryName).toBeUndefined();
+  });
+
+  it('sends a trimmed categoryName when a new category is typed', async () => {
+    await configure(null, true);
+    fixture.componentInstance.onCategoryQueryChange('  Nueva categoría  ');
+    fixture.componentInstance.form.patchValue({ name: 'Mate', price: 1500 });
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    const payload = catalog.save.mock.calls[0][0];
+    expect(payload.categoryName).toBe('Nueva categoría');
+    expect(payload.categoryId).toBeUndefined();
+  });
+
+  it('sends neither category field when the selector is empty', async () => {
+    await configure(null, true);
+    fixture.componentInstance.form.patchValue({ name: 'Mate', price: 1500 });
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    const payload = catalog.save.mock.calls[0][0];
+    expect(payload.categoryId).toBeUndefined();
+    expect(payload.categoryName).toBeUndefined();
+  });
+
+  it('does not add category fields without a session', async () => {
+    await configure(null, false);
+    fixture.componentInstance.form.patchValue({ name: 'Mate', price: 1500 });
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    const payload = catalog.save.mock.calls[0][0];
+    expect(payload.categoryId).toBeUndefined();
+    expect(payload.categoryName).toBeUndefined();
+  });
+
+  it('keeps the preloaded categoryId when it is not modified', async () => {
+    const category: Category = { id: 'c1', name: 'Mates' };
+    catalog.getProduct = vi.fn(() =>
+      of(
+        buildProduct({
+          id: 'server-1',
+          origin: PRODUCT_ORIGIN.server,
+          owned: true,
+          category,
+        }),
+      ),
+    );
+    await configure('server-1', true);
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    const payload = catalog.save.mock.calls[0][0];
+    expect(payload.categoryId).toBe('c1');
+    expect(payload.categoryName).toBeUndefined();
+  });
+
+  it('clears the selected category when the query text changes and on clear', async () => {
+    const category: Category = { id: 'c1', name: 'Mates' };
+    await configure(null, true);
+    fixture.componentInstance.onCategorySelected(category);
+
+    fixture.componentInstance.onCategoryQueryChange('Otra');
+    expect(fixture.componentInstance.selectedCategory()).toBeNull();
+    expect(fixture.componentInstance.categoryQuery()).toBe('Otra');
+
+    fixture.componentInstance.onCategorySelected(category);
+    fixture.componentInstance.onCategorySelectionCleared();
+    expect(fixture.componentInstance.selectedCategory()).toBeNull();
+    expect(fixture.componentInstance.categoryQuery()).toBe('');
+  });
+
+  it('upserts the resulting category after a successful save', async () => {
+    const category: Category = { id: 'c9', name: 'Nueva' };
+    catalog.save = vi.fn(() => of(buildProduct({ category })));
+    await configure(null, true);
+    fixture.componentInstance.onCategoryQueryChange('Nueva');
+    fixture.componentInstance.form.patchValue({ name: 'Mate', price: 1500 });
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(categoriesStore.upsert).toHaveBeenCalledWith(category);
+    expect(fixture.componentInstance.selectedCategory()).toEqual(category);
+    expect(fixture.componentInstance.categoryQuery()).toBe('Nueva');
   });
 });

@@ -33,6 +33,12 @@ export const routes: Routes = [
     canDeactivate: [shopUnsavedChangesGuard],
   },
   {
+    path: 'categories',
+    loadComponent: () =>
+      import('./views/categories/categories').then((module) => module.CategoriesView),
+    title: 'Categorías | Friendly E-Shop',
+  },
+  {
     path: '**',
     redirectTo: '',
   },

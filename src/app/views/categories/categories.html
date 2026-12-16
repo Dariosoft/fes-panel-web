@@ -1,0 +1,276 @@
+<app-page-layout>
+  <div pageTitle>
+    <p class="font-mono text-xs tracking-widest text-accent uppercase">Catálogo</p>
+    <h1 class="mt-2 font-mono text-2xl leading-tight font-medium text-foreground md:text-3xl">
+      Categorías
+    </h1>
+  </div>
+
+  @if (authenticated()) {
+    <div pageActions class="hidden shrink-0 items-end gap-2 sm:flex">
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+        (click)="focusCreateForm()"
+      >
+        <lucide-icon [img]="newCategoryIcon" [size]="18" aria-hidden="true" />
+        Nueva categoría
+      </button>
+    </div>
+  }
+
+  @if (!authenticated()) {
+    <div class="rounded-md border border-white/20 bg-card/80 p-4 backdrop-blur-md">
+      <p class="text-sm leading-6 text-muted-foreground">
+        Iniciá sesión para gestionar tus categorías.
+      </p>
+      <button
+        type="button"
+        class="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+        (click)="session.enterWithGoogle()"
+      >
+        Entrar con Google
+      </button>
+    </div>
+  } @else {
+    <div class="flex flex-col gap-4">
+      <form
+        class="flex flex-col gap-3 rounded-md border border-border bg-card/80 p-4"
+        [formGroup]="createForm"
+        (ngSubmit)="submitCreate()"
+      >
+        <div class="flex flex-col gap-2">
+          <label for="category-create-name" class="text-sm font-medium text-foreground">
+            Nombre de la categoría
+          </label>
+          <input
+            #createNameInput
+            id="category-create-name"
+            type="text"
+            formControlName="name"
+            [attr.aria-describedby]="'category-create-name-help'"
+            class="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          />
+          <p id="category-create-name-help" class="text-xs text-muted-foreground">
+            Hasta {{ categoryNameMaxLength }} caracteres.
+          </p>
+          @if (createForm.controls.name.touched && createForm.controls.name.errors?.['blank']) {
+            <p class="text-xs text-destructive" role="alert">
+              Ingresá un nombre para la categoría.
+            </p>
+          }
+          @if (createForm.controls.name.touched && createForm.controls.name.errors?.['tooLong']) {
+            <p class="text-xs text-destructive" role="alert">
+              El nombre no puede superar los {{ categoryNameMaxLength }} caracteres.
+            </p>
+          }
+        </div>
+        <div>
+          <button
+            type="submit"
+            class="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+            [disabled]="store.creating()"
+          >
+            {{ store.creating() ? 'Creando…' : 'Crear categoría' }}
+          </button>
+        </div>
+      </form>
+
+      @if (successNotice()) {
+        <p
+          class="rounded-md border border-accent bg-card px-3 py-2 text-sm text-foreground"
+          role="status"
+        >
+          {{ successNotice() }}
+        </p>
+      }
+
+      @if (actionError()) {
+        <p
+          class="rounded-md border border-destructive bg-card px-3 py-2 text-sm text-foreground"
+          role="alert"
+        >
+          {{ actionError() }}
+        </p>
+      }
+
+      @if (store.loading()) {
+        <p class="text-sm text-muted-foreground" role="status" aria-busy="true">
+          Cargando categorías…
+        </p>
+      }
+
+      @if (store.loadError()) {
+        <div
+          class="flex flex-col items-start gap-3 rounded-md border border-destructive bg-card p-4"
+          role="alert"
+        >
+          <p class="text-sm text-foreground">{{ store.loadError() }}</p>
+          <button
+            type="button"
+            class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            (click)="retry()"
+          >
+            Reintentar
+          </button>
+        </div>
+      }
+
+      @if (
+        !store.loading() && !store.loadError() && store.sortedCategories().length === 0
+      ) {
+        <div class="rounded-md border border-dashed border-border p-5 text-center">
+          <p class="text-sm leading-6 text-muted-foreground">
+            Todavía no tenés categorías. Creá la primera para organizar tus productos.
+          </p>
+          <button
+            type="button"
+            class="mt-2 inline-flex min-h-11 items-center justify-center rounded-md border border-accent px-4 text-sm font-medium text-accent hover:bg-accent/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            (click)="focusCreateForm()"
+          >
+            Crear la primera
+          </button>
+        </div>
+      }
+
+      @if (store.sortedCategories().length > 0) {
+        <ul class="flex flex-col gap-3">
+          @for (category of store.sortedCategories(); track category.id) {
+            <li class="rounded-md border border-white/20 bg-card/80 backdrop-blur-md">
+              <div class="flex items-center gap-2 p-3">
+                <button
+                  type="button"
+                  [id]="categoryHeaderId(category.id)"
+                  class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md px-1 text-left focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  [attr.aria-expanded]="!isCollapsed(category.id)"
+                  [attr.aria-controls]="categoryPanelId(category.id)"
+                  (click)="toggleCategory(category.id)"
+                >
+                  <span class="truncate text-base font-medium text-foreground">
+                    {{ category.name }}
+                  </span>
+                  <lucide-icon
+                    class="shrink-0 text-muted-foreground"
+                    [img]="isCollapsed(category.id) ? expandIcon : collapseIcon"
+                    [size]="18"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+
+              <div
+                [id]="categoryPanelId(category.id)"
+                role="region"
+                [attr.aria-labelledby]="categoryHeaderId(category.id)"
+                class="border-t border-border p-4"
+                [attr.hidden]="isCollapsed(category.id) ? '' : null"
+                [attr.inert]="isCollapsed(category.id) ? '' : null"
+              >
+                @if (editingId() === category.id) {
+                  <form
+                    class="flex flex-col gap-3"
+                    [formGroup]="editForm"
+                    (ngSubmit)="submitEdit(category)"
+                  >
+                    <div class="flex flex-col gap-2">
+                      <label
+                        [for]="'category-edit-name-' + category.id"
+                        class="text-sm font-medium text-foreground"
+                      >
+                        Nombre de la categoría
+                      </label>
+                      <input
+                        [id]="'category-edit-name-' + category.id"
+                        type="text"
+                        formControlName="name"
+                        class="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                      />
+                      @if (
+                        editForm.controls.name.touched &&
+                        editForm.controls.name.errors?.['blank']
+                      ) {
+                        <p class="text-xs text-destructive" role="alert">
+                          Ingresá un nombre para la categoría.
+                        </p>
+                      }
+                      @if (
+                        editForm.controls.name.touched &&
+                        editForm.controls.name.errors?.['tooLong']
+                      ) {
+                        <p class="text-xs text-destructive" role="alert">
+                          El nombre no puede superar los {{ categoryNameMaxLength }} caracteres.
+                        </p>
+                      }
+                      @if (editError()) {
+                        <p class="text-xs text-destructive" role="alert">{{ editError() }}</p>
+                      }
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        type="submit"
+                        class="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+                        [disabled]="store.updatingId() === category.id"
+                      >
+                        {{ store.updatingId() === category.id ? 'Guardando…' : 'Guardar' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                        (click)="cancelEdit()"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                } @else {
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      class="inline-flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                      aria-label="Editar categoría"
+                      title="Editar categoría"
+                      (click)="requestEdit(category)"
+                    >
+                      <lucide-icon [img]="editIcon" [size]="18" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex size-11 items-center justify-center rounded-md border border-destructive text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                      aria-label="Eliminar categoría"
+                      title="Eliminar categoría"
+                      [disabled]="store.deletingId() === category.id"
+                      (click)="requestDelete(category)"
+                    >
+                      <lucide-icon [img]="deleteIcon" [size]="18" aria-hidden="true" />
+                    </button>
+                  </div>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="h-16 sm:hidden" aria-hidden="true"></div>
+    </div>
+  }
+</app-page-layout>
+
+@if (authenticated()) {
+  <app-floating-menu
+    class="sm:hidden"
+    menuLabel="Acciones de categorías"
+    [items]="floatingActions"
+  />
+}
+
+<app-confirm-dialog
+  [open]="pendingDelete() !== null"
+  title="Eliminar categoría"
+  [message]="deleteDialogMessage()"
+  confirmLabel="Eliminar"
+  cancelLabel="Cancelar"
+  [destructive]="true"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>

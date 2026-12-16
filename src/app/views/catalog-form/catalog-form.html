@@ -114,6 +114,21 @@
         }
       </div>
 
+      @if (selectorVisible()) {
+        <app-category-selector
+          [categories]="categoriesStore.sortedCategories()"
+          [query]="categoryQuery()"
+          [selectedCategory]="selectedCategory()"
+          [loading]="categoriesStore.loading()"
+          [error]="categoriesStore.loadError()"
+          [disabled]="saving()"
+          (queryChange)="onCategoryQueryChange($event)"
+          (categorySelected)="onCategorySelected($event)"
+          (selectionCleared)="onCategorySelectionCleared()"
+          (retry)="retryCategories()"
+        />
+      }
+
       <app-image-selector
         [images]="images()"
         [maxImages]="maxImages()"

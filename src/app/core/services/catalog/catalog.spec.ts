@@ -29,6 +29,7 @@ describe('Catalog', () => {
       price: 1500,
       currency: 'ARS',
       description: null,
+      category: null,
       stage: PRODUCT_STAGE.draft,
       owned,
       origin: PRODUCT_ORIGIN.server,
@@ -326,6 +327,66 @@ describe('Catalog', () => {
     expect(retry.request.method).toBe('POST');
     retry.flush(buildProduct({ id: 'server-9' }));
 
+    httpTesting.expectOne(productsUrl).flush([]);
+
+    expect(sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation)).toBeNull();
+  });
+
+  it('preserves categoryId when retrying a saved product after 401', () => {
+    authenticated = true;
+    catalog
+      .save({
+        name: 'Mate',
+        price: 1500,
+        currency: 'ARS',
+        description: null,
+        images: [],
+        categoryId: 'category-1',
+      })
+      .subscribe({ error: () => undefined });
+
+    const request = httpTesting.expectOne(productsUrl);
+    expect((request.request.body as FormData).get('categoryId')).toBe('category-1');
+    request.flush('unauthorized', { status: 401, statusText: 'Unauthorized' });
+
+    expect(enterWithGoogle).toHaveBeenCalled();
+    const pending = sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation);
+    expect(pending).toContain('categoryId');
+    expect(pending).toContain('category-1');
+
+    catalog.resumePending();
+    const retry = httpTesting.expectOne(productsUrl);
+    expect(retry.request.method).toBe('POST');
+    expect((retry.request.body as FormData).get('categoryId')).toBe('category-1');
+    retry.flush(buildProduct({ id: 'server-9', category: { id: 'category-1', name: 'Mates' } }));
+    httpTesting.expectOne(productsUrl).flush([]);
+
+    expect(sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation)).toBeNull();
+  });
+
+  it('preserves categoryName when retrying an update after 401', () => {
+    authenticated = true;
+    catalog
+      .save({
+        id: 'server-1',
+        name: 'Mate',
+        price: 1500,
+        currency: 'ARS',
+        description: null,
+        images: [],
+        categoryName: 'Nueva',
+      })
+      .subscribe({ error: () => undefined });
+
+    const request = httpTesting.expectOne(`${productsUrl}/server-1`);
+    expect((request.request.body as FormData).get('categoryName')).toBe('Nueva');
+    request.flush('unauthorized', { status: 401, statusText: 'Unauthorized' });
+
+    catalog.resumePending();
+    const retry = httpTesting.expectOne(`${productsUrl}/server-1`);
+    expect(retry.request.method).toBe('PUT');
+    expect((retry.request.body as FormData).get('categoryName')).toBe('Nueva');
+    retry.flush(buildProduct({ id: 'server-1', category: { id: 'category-1', name: 'Nueva' } }));
     httpTesting.expectOne(productsUrl).flush([]);
 
     expect(sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation)).toBeNull();

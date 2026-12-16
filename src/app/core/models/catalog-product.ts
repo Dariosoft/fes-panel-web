@@ -1,5 +1,6 @@
 import { ProductOrigin } from '../constants/product-origin';
 import { ProductStage } from '../constants/product-stage';
+import { Category } from './category';
 import { ImageItem } from './image-item';
 
 export type Currency = 'ARS' | 'USD';
@@ -11,6 +12,7 @@ export interface CatalogProduct {
   currency: Currency;
   stock?: number;
   description: string | null;
+  category: Category | null;
   stage: ProductStage;
   owned: boolean;
   origin: ProductOrigin;
@@ -25,6 +27,8 @@ export interface EditableProduct {
   currency: Currency;
   stock?: number;
   description: string | null;
+  categoryId?: string;
+  categoryName?: string;
   images: ImageItem[];
 }
 
@@ -42,6 +46,7 @@ export interface ServerProduct {
   stock: number | null;
   description: string | null;
   stage: CatalogProduct['stage'];
+  category?: Category | null;
   images: ServerImageItem[];
   createdAt: string;
 }

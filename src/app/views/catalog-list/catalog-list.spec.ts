@@ -26,6 +26,7 @@ describe('CatalogListView', () => {
     price: 1500,
     currency: 'ARS',
     description: null,
+    category: null,
     stage: PRODUCT_STAGE.draft,
     owned: true,
     origin: PRODUCT_ORIGIN.server,

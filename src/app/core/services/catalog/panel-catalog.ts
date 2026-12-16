@@ -69,6 +69,7 @@ export class PanelCatalog {
       currency: product.currency,
       stock: product.stock ?? undefined,
       description: product.description ?? null,
+      category: product.category ?? null,
       stage: product.stage,
       owned: product.ownerAccountId != null,
       origin: PRODUCT_ORIGIN.server,
@@ -85,6 +86,14 @@ export class PanelCatalog {
     formData.append('description', product.description ?? '');
     if (product.stock !== undefined) {
       formData.append('stock', String(product.stock));
+    }
+    const categoryId = product.categoryId?.trim();
+    if (categoryId) {
+      formData.append('categoryId', categoryId);
+    }
+    const categoryName = product.categoryName?.trim();
+    if (categoryName) {
+      formData.append('categoryName', categoryName);
     }
     for (const image of product.images) {
       if (image.file) {
