@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -23,6 +24,7 @@ import { CategorySelector } from './components/category-selector/category-select
   selector: 'app-catalog-form-view',
   standalone: true,
   imports: [
+    NgClass,
     ReactiveFormsModule,
     RouterLink,
     ImageSelector,

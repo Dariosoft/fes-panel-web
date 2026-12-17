@@ -1,11 +1,11 @@
-<div class="flex min-h-0 w-full flex-1 flex-col">
-  <header class="shrink-0 border-b border-border pb-4">
+<div class="flex min-h-0 w-full min-w-0 flex-1 flex-col">
+  <header class="min-w-0 shrink-0 border-b border-border pb-4">
     <div
-      class="grid transition-[grid-template-rows,gap] duration-200 ease-out motion-reduce:transition-none"
+      class="grid min-w-0 transition-[grid-template-rows,gap] duration-200 ease-out motion-reduce:transition-none"
       [style.grid-template-rows]="gridTemplateRows()"
       [style.gap]="collapsed() ? '0' : '1rem'"
     >
-      <div class="flex items-end justify-between gap-3">
+      <div class="flex min-w-0 flex-wrap items-end justify-between gap-3">
         <div class="flex min-w-0 max-w-[80%] items-end gap-2">
           <div class="min-w-0">
             <ng-content select="[pageTitle]" />
@@ -43,7 +43,7 @@
     </div>
   </header>
 
-  <section class="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-4 md:pb-6">
+  <section class="mt-4 flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pb-4 md:pb-6">
     <ng-content />
   </section>
 

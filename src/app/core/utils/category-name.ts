@@ -34,3 +34,16 @@ export function sortCategoriesByName(categories: readonly Category[]): Category[
     }),
   );
 }
+
+export function sortCategoriesByOrder(categories: readonly Category[]): Category[] {
+  return [...categories].sort((left, right) => {
+    const leftOrder = left.order ?? Number.MAX_SAFE_INTEGER;
+    const rightOrder = right.order ?? Number.MAX_SAFE_INTEGER;
+    if (leftOrder !== rightOrder) {
+      return leftOrder - rightOrder;
+    }
+    return normalizeCategoryName(left.name).localeCompare(normalizeCategoryName(right.name), undefined, {
+      sensitivity: 'base',
+    });
+  });
+}

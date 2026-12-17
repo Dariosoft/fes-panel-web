@@ -2,10 +2,10 @@ import { Signal, WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { Category } from '../../core/models/category';
+import { Category, CategoryOrderItem } from '../../core/models/category';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
-import { sortCategoriesByName } from '../../core/utils/category-name';
+import { sortCategoriesByOrder } from '../../core/utils/category-name';
 import { CategoriesView } from './categories';
 
 describe('CategoriesView', () => {
@@ -17,18 +17,22 @@ describe('CategoriesView', () => {
   let loadErrorSignal: WritableSignal<string | null>;
   let creatingSignal: WritableSignal<boolean>;
   let updatingIdSignal: WritableSignal<string | null>;
+  let savingSignal: WritableSignal<boolean>;
   let deletingIdSignal: WritableSignal<string | null>;
   let store: {
     sortedCategories: Signal<readonly Category[]>;
+    orderedCategories: Signal<readonly Category[]>;
     loading: Signal<boolean>;
     loadError: Signal<string | null>;
     creating: Signal<boolean>;
     updatingId: Signal<string | null>;
+    saving: Signal<boolean>;
     deletingId: Signal<string | null>;
     load: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     rename: ReturnType<typeof vi.fn>;
+    saveOrder: ReturnType<typeof vi.fn>;
     remove: ReturnType<typeof vi.fn>;
   };
 
@@ -75,6 +79,14 @@ describe('CategoriesView', () => {
     return found;
   };
 
+  const nodeElements = (): HTMLElement[] =>
+    Array.from(
+      fixture.nativeElement.querySelectorAll('[aria-label^="Categoría "]'),
+    ) as HTMLElement[];
+
+  const findNode = (name: string): HTMLElement | undefined =>
+    nodeElements().find((node) => node.getAttribute('aria-label') === `Categoría ${name}`);
+
   const submitCreate = async (name: string): Promise<void> => {
     fixture.componentInstance.createForm.controls.name.setValue(name);
     fixture.componentInstance.submitCreate();
@@ -83,17 +95,47 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
   };
 
-  const openEdit = (category: Category): void => {
-    fixture.componentInstance.requestEdit(category);
-    fixture.detectChanges();
-  };
-
-  const submitEdit = async (category: Category, name: string): Promise<void> => {
+  const submitEdit = (category: Category, name: string): void => {
     fixture.componentInstance.editForm.controls.name.setValue(name);
     fixture.componentInstance.submitEdit(category);
     fixture.detectChanges();
-    await fixture.whenStable();
+  };
+
+  const drag = (
+    action:
+      | 'startDrag'
+      | 'dragOver'
+      | 'dragLeave'
+      | 'drop',
+    category: Category,
+    draggedId = category.id,
+  ): DragEvent => {
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn(() => draggedId),
+    };
+    const event = {
+      preventDefault: vi.fn(),
+      dataTransfer,
+    } as unknown as DragEvent;
+    switch (action) {
+      case 'startDrag':
+        fixture.componentInstance.startDrag(event, category);
+        break;
+      case 'dragOver':
+        fixture.componentInstance.dragOver(event, category);
+        break;
+      case 'dragLeave':
+        fixture.componentInstance.dragLeave(category);
+        break;
+      case 'drop':
+        fixture.componentInstance.drop(event, category);
+        break;
+    }
     fixture.detectChanges();
+    return event;
   };
 
   beforeEach(() => {
@@ -104,18 +146,25 @@ describe('CategoriesView', () => {
     loadErrorSignal = signal<string | null>(null);
     creatingSignal = signal(false);
     updatingIdSignal = signal<string | null>(null);
+    savingSignal = signal(false);
     deletingIdSignal = signal<string | null>(null);
     store = {
-      sortedCategories: computed(() => sortCategoriesByName(categoriesSignal())),
+      sortedCategories: computed(() => sortCategoriesByOrder(categoriesSignal())),
+      orderedCategories: computed(() => sortCategoriesByOrder(categoriesSignal())),
       loading: loadingSignal.asReadonly(),
       loadError: loadErrorSignal.asReadonly(),
       creating: creatingSignal.asReadonly(),
       updatingId: updatingIdSignal.asReadonly(),
+      saving: savingSignal.asReadonly(),
       deletingId: deletingIdSignal.asReadonly(),
       load: vi.fn(),
       retry: vi.fn(),
       create: vi.fn((name: string) => {
-        const category: Category = { id: `new-${name}`, name };
+        const category: Category = {
+          id: `new-${name}`,
+          name,
+          order: categoriesSignal().length + 1,
+        };
         categoriesSignal.update((categories) => [...categories, category]);
         return of(category);
       }),
@@ -125,6 +174,15 @@ describe('CategoriesView', () => {
           categories.map((candidate) => (candidate.id === id ? category : candidate)),
         );
         return of(category);
+      }),
+      saveOrder: vi.fn((items: readonly CategoryOrderItem[]) => {
+        const saved: Category[] = items.map((category, index) => ({
+          id: category.id ?? `saved-${index + 1}`,
+          name: category.name,
+          order: category.order,
+        }));
+        categoriesSignal.set(saved);
+        return of(saved);
       }),
       remove: vi.fn((id: string) => {
         categoriesSignal.update((categories) =>
@@ -178,72 +236,268 @@ describe('CategoriesView', () => {
     expect(focusSpy).toHaveBeenCalled();
   });
 
-  it('keeps the primary create action responsive without duplicating it between header and mobile', async () => {
+  it('keeps save as the only header action and styles create as outline', async () => {
     await configure();
 
     const actions = fixture.nativeElement.querySelector('[pageActions]') as HTMLElement;
     expect(actions.className).toContain('sm:flex');
     expect(actions.className).toContain('hidden');
-    const floating = fixture.nativeElement.querySelector('app-floating-menu') as HTMLElement;
-    expect(floating.className).toContain('sm:hidden');
-    const input = fixture.nativeElement.querySelector('#category-create-name') as HTMLInputElement;
-    const focusSpy = vi.spyOn(input, 'focus');
-    findButton('Nueva categoría').click();
-    expect(focusSpy).toHaveBeenCalled();
+    expect(actions.querySelectorAll('button')).toHaveLength(1);
+    expect(findButton('Guardar categorías').className).toContain('bg-accent');
+    expect(findButton('Crear categoría').className).toContain('border-accent');
+    expect(fixture.nativeElement.querySelector('app-floating-menu')).toBeNull();
+    const footer = fixture.nativeElement.querySelector('[pageFooter]') as HTMLElement;
+    const footerButton = footer.querySelector('button') as HTMLButtonElement;
+    expect(footer.className).toContain('sm:hidden');
+    expect(footerButton.textContent?.trim()).toBe('Guardar categorías');
+    expect(footerButton.disabled).toBe(true);
   });
 
-  it('renders each category as an expanded collapsible group by default', async () => {
+  it('renders categories left to right ordered by their stored order', async () => {
     categoriesSignal.set([
-      { id: 'c2', name: 'Termos' },
-      { id: 'c1', name: 'mates' },
+      { id: 'c3', name: 'Juguetes', order: 3 },
+      { id: 'c1', name: 'Perfumes', order: 1 },
+      { id: 'c5', name: 'Pollos', order: 5 },
+      { id: 'c4', name: 'Carnes', order: 4 },
+      { id: 'c2', name: 'Almacen', order: 2 },
     ]);
     await configure();
 
-    const headers = Array.from(
-      fixture.nativeElement.querySelectorAll('button[id^="category-header-"]'),
-    ) as HTMLButtonElement[];
-    expect(headers.map((header) => header.textContent?.trim())).toEqual(['mates', 'Termos']);
-    headers.forEach((header) => {
-      expect(header.getAttribute('aria-expanded')).toBe('true');
-      const panelId = header.getAttribute('aria-controls');
-      const panel = fixture.nativeElement.querySelector(`#${panelId}`) as HTMLElement;
-      expect(panel).not.toBeNull();
-      expect(panel.hasAttribute('hidden')).toBe(false);
-      expect(panel.hasAttribute('inert')).toBe(false);
+    expect(nodeElements().map((node) => node.getAttribute('aria-label'))).toEqual([
+      'Categoría Perfumes',
+      'Categoría Almacen',
+      'Categoría Juguetes',
+      'Categoría Carnes',
+      'Categoría Pollos',
+    ]);
+    expect(fixture.componentInstance.rows().map((row) => row.items.length)).toEqual([2, 2, 1]);
+    const nodes = nodeElements();
+    nodes.forEach((node) => {
+      expect(node.getAttribute('draggable')).toBe('true');
     });
-    expect(headers.every((header) => header.tagName === 'BUTTON')).toBe(true);
-    expect(headers.every((header) => header.getAttribute('type') === 'button')).toBe(true);
-    expect(fixture.nativeElement.querySelectorAll('[aria-label="Editar categoría"]')).toHaveLength(2);
-    expect(fixture.nativeElement.querySelectorAll('[aria-label="Eliminar categoría"]')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('[aria-label="Editar categoría"]')).toHaveLength(5);
+    expect(fixture.nativeElement.querySelectorAll('[aria-label="Eliminar categoría"]')).toHaveLength(5);
   });
 
-  it('toggles a single category group without affecting the others', async () => {
+  it('uses three columns on large screens keeping the left-to-right order', async () => {
     categoriesSignal.set([
-      { id: 'c1', name: 'Mates' },
-      { id: 'c2', name: 'Termos' },
+      { id: 'c1', name: 'Perfumes', order: 1 },
+      { id: 'c2', name: 'Almacen', order: 2 },
+      { id: 'c3', name: 'Juguetes', order: 3 },
+      { id: 'c4', name: 'Carnes', order: 4 },
+      { id: 'c5', name: 'Pollos', order: 5 },
     ]);
     await configure();
 
-    const headers = Array.from(
-      fixture.nativeElement.querySelectorAll('button[id^="category-header-"]'),
-    ) as HTMLButtonElement[];
-    headers[0].click();
+    fixture.componentInstance.columns.set(3);
     fixture.detectChanges();
 
-    expect(headers[0].getAttribute('aria-expanded')).toBe('false');
-    const firstPanel = fixture.nativeElement.querySelector(
-      `#${headers[0].getAttribute('aria-controls')}`,
-    ) as HTMLElement;
-    expect(firstPanel.hasAttribute('hidden')).toBe(true);
-    expect(firstPanel.hasAttribute('inert')).toBe(true);
-    expect(headers[1].getAttribute('aria-expanded')).toBe('true');
-
-    headers[0].click();
-    fixture.detectChanges();
-    expect(headers[0].getAttribute('aria-expanded')).toBe('true');
+    expect(nodeElements().map((node) => node.getAttribute('aria-label'))).toEqual([
+      'Categoría Perfumes',
+      'Categoría Almacen',
+      'Categoría Juguetes',
+      'Categoría Carnes',
+      'Categoría Pollos',
+    ]);
+    expect(fixture.componentInstance.rows().map((row) => row.items.length)).toEqual([3, 2]);
+    expect(fixture.componentInstance.rowGridTemplate()).toContain('var(--category-arrow-track)');
   });
 
-  it('rejects blank category names without calling the store', async () => {
+  it('uses four columns on extra large screens keeping the left-to-right order', async () => {
+    categoriesSignal.set([
+      { id: 'c1', name: 'Perfumes', order: 1 },
+      { id: 'c2', name: 'Almacen', order: 2 },
+      { id: 'c3', name: 'Juguetes', order: 3 },
+      { id: 'c4', name: 'Carnes', order: 4 },
+      { id: 'c5', name: 'Pollos', order: 5 },
+    ]);
+    await configure();
+
+    fixture.componentInstance.columns.set(4);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rows().map((row) => row.items.length)).toEqual([4, 1]);
+    expect(fixture.componentInstance.rowGridTemplate().match(/var\(--category-arrow-track\)/g)).toHaveLength(3);
+  });
+
+  it('renames a category locally without calling the backend and marks the graph dirty', async () => {
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
+    await configure();
+
+    const category = categoriesSignal()[0];
+    fixture.componentInstance.requestEdit(category);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector(
+      'input[aria-label="Nombre de Mates"]',
+    ) as HTMLInputElement;
+    expect(input.value).toBe('Mates');
+
+    submitEdit(category, '  Zapatos  ');
+
+    expect(store.rename).not.toHaveBeenCalled();
+    expect(store.saveOrder).not.toHaveBeenCalled();
+    expect(findNode('Zapatos')).toBeDefined();
+    expect(findNode('Mates')).toBeUndefined();
+    expect(text()).toContain('Tenés cambios locales.');
+    expect(findButton('Guardar categorías').disabled).toBe(false);
+  });
+
+  it('rejects renaming to another existing category locally', async () => {
+    categoriesSignal.set([
+      { id: 'c1', name: 'Mates', order: 1 },
+      { id: 'c2', name: 'Termos', order: 2 },
+    ]);
+    await configure();
+    const category = categoriesSignal()[0];
+
+    fixture.componentInstance.requestEdit(category);
+    submitEdit(category, 'TERMOS');
+
+    expect(text()).toContain('Ya tenés una categoría con ese nombre.');
+    expect(findNode('Mates')).toBeDefined();
+    expect(findButton('Guardar categorías').disabled).toBe(true);
+  });
+
+  it('rejects blank category names when editing locally', async () => {
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
+    await configure();
+    const category = categoriesSignal()[0];
+
+    fixture.componentInstance.requestEdit(category);
+    submitEdit(category, '   ');
+
+    expect(text()).toContain('Ingresá un nombre para la categoría.');
+    expect(findNode('Mates')).toBeDefined();
+  });
+
+  it('cancels inline editing without changing the category', async () => {
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
+    await configure();
+    const category = categoriesSignal()[0];
+
+    fixture.componentInstance.requestEdit(category);
+    fixture.componentInstance.editForm.controls.name.setValue('Termos');
+    fixture.componentInstance.cancelEdit();
+    fixture.detectChanges();
+
+    expect(findNode('Mates')).toBeDefined();
+    expect(fixture.componentInstance.editingId()).toBeNull();
+    expect(findButton('Guardar categorías').disabled).toBe(true);
+  });
+
+  it('reorders categories locally through drag handlers without calling the backend', async () => {
+    categoriesSignal.set([
+      { id: 'c1', name: 'Mates', order: 1 },
+      { id: 'c2', name: 'Termos', order: 2 },
+      { id: 'c3', name: 'Juguetes', order: 3 },
+    ]);
+    await configure();
+    const [first, , third] = categoriesSignal();
+
+    drag('startDrag', first);
+    drag('dragOver', third);
+    drag('drop', third);
+    fixture.componentInstance.endDrag();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draftCategories().map((category) => category.name)).toEqual([
+      'Termos',
+      'Juguetes',
+      'Mates',
+    ]);
+    expect(fixture.componentInstance.draftCategories().map((category) => category.order)).toEqual([
+      1, 2, 3,
+    ]);
+    expect(store.saveOrder).not.toHaveBeenCalled();
+    expect(text()).toContain('Tenés cambios locales.');
+  });
+
+  it('ignores drops on the same category or without a dragged category', async () => {
+    categoriesSignal.set([
+      { id: 'c1', name: 'Mates', order: 1 },
+      { id: 'c2', name: 'Termos', order: 2 },
+    ]);
+    await configure();
+    const first = categoriesSignal()[0];
+
+    drag('drop', first);
+    drag('startDrag', first);
+    drag('dragOver', first);
+    drag('dragLeave', first);
+    drag('drop', first);
+
+    expect(fixture.componentInstance.draftCategories().map((category) => category.name)).toEqual([
+      'Mates',
+      'Termos',
+    ]);
+  });
+
+  it('saves reordered and renamed categories in one request', async () => {
+    categoriesSignal.set([
+      { id: 'c1', name: 'Mates', order: 1 },
+      { id: 'c2', name: 'Termos', order: 2 },
+    ]);
+    await configure();
+    const [first, second] = categoriesSignal();
+
+    fixture.componentInstance.requestEdit(first);
+    submitEdit(first, '  Ofertas  ');
+    fixture.componentInstance.moveCategory(second.id, first.id);
+    fixture.detectChanges();
+    findButton('Guardar categorías').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(store.saveOrder).toHaveBeenCalledWith([
+      { id: 'c2', name: 'Termos', order: 1 },
+      { id: 'c1', name: 'Ofertas', order: 2 },
+    ]);
+    expect(text()).toContain('Categorías guardadas correctamente.');
+    expect(findButton('Guardar categorías').disabled).toBe(true);
+  });
+
+  it('keeps local changes and shows an error when saving fails', async () => {
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
+    store.saveOrder = vi.fn(() => throwError(() => new Error('boom')));
+    await configure();
+
+    fixture.componentInstance.moveCategory('c1', 'c1');
+    const category = categoriesSignal()[0];
+    fixture.componentInstance.requestEdit(category);
+    submitEdit(category, 'Zapatos');
+    findButton('Guardar categorías').click();
+    fixture.detectChanges();
+
+    expect(text()).toContain('No pudimos guardar las categorías. Intentá de nuevo.');
+    expect(findNode('Zapatos')).toBeDefined();
+    expect(findButton('Guardar categorías').disabled).toBe(false);
+  });
+
+  it('disables save while saving and allows local create and delete while dirty', async () => {
+    categoriesSignal.set([
+      { id: 'c1', name: 'Mates', order: 1 },
+      { id: 'c2', name: 'Termos', order: 2 },
+    ]);
+    await configure();
+    const [first, second] = categoriesSignal();
+
+    fixture.componentInstance.moveCategory(second.id, first.id);
+    fixture.detectChanges();
+    expect(findButton('Crear categoría').disabled).toBe(false);
+    expect(findButton('Eliminar categoría').disabled).toBe(false);
+    await submitCreate('Juguetes');
+    expect(store.create).not.toHaveBeenCalled();
+    expect(findNode('Juguetes')).toBeDefined();
+
+    savingSignal.set(true);
+    fixture.detectChanges();
+    expect(findButton('Guardando…').disabled).toBe(true);
+    fixture.componentInstance.saveCategories();
+    expect(store.saveOrder).not.toHaveBeenCalled();
+  });
+
+  it('rejects blank category names when creating', async () => {
     await configure();
 
     await submitCreate('   ');
@@ -261,168 +515,46 @@ describe('CategoriesView', () => {
     expect(text()).toContain('El nombre no puede superar los 30 caracteres.');
   });
 
-  it('creates a trimmed category, clears the field and confirms', async () => {
+  it('creates a trimmed category locally, clears the field and marks it dirty', async () => {
     await configure();
 
     await submitCreate('  Mates  ');
 
-    expect(store.create).toHaveBeenCalledWith('Mates');
+    expect(store.create).not.toHaveBeenCalled();
     expect(fixture.componentInstance.createForm.controls.name.value).toBe('');
-    expect(text()).toContain('Categoría creada correctamente.');
-    expect(text()).toContain('Mates');
+    expect(text()).toContain('Categoría agregada. Guardá los cambios para confirmarla.');
+    expect(findNode('Mates')).toBeDefined();
+    expect(findButton('Guardar categorías').disabled).toBe(false);
   });
 
   it('reuses an existing category ignoring case without duplicating it', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    store.create = vi.fn(() => of({ id: 'c1', name: 'Mates' }));
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
     await configure();
 
     await submitCreate('MATES');
 
-    expect(store.create).toHaveBeenCalledWith('MATES');
+    expect(store.create).not.toHaveBeenCalled();
     expect(text()).toContain('Esa categoría ya existía');
-    expect(fixture.nativeElement.querySelectorAll('button[id^="category-header-"]')).toHaveLength(1);
+    expect(nodeElements()).toHaveLength(1);
   });
 
-  it('expands a reused category group after creating it', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    store.create = vi.fn(() => of({ id: 'c1', name: 'Mates' }));
-    await configure();
-
-    const header = fixture.nativeElement.querySelector(
-      'button[id^="category-header-"]',
-    ) as HTMLButtonElement;
-    header.click();
-    fixture.detectChanges();
-    expect(header.getAttribute('aria-expanded')).toBe('false');
-
-    await submitCreate('mates');
-
-    expect(header.getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it('keeps the typed name and shows an error when creation fails', async () => {
-    store.create = vi.fn(() => throwError(() => new Error('boom')));
+  it('saves newly created local categories with a null id', async () => {
     await configure();
 
     await submitCreate('Mates');
-
-    expect(fixture.componentInstance.createForm.controls.name.value).toBe('Mates');
-    expect(text()).toContain('No pudimos crear la categoría. Intentá de nuevo.');
-  });
-
-  it('blocks duplicate creation while a create is in progress', async () => {
-    creatingSignal.set(true);
-    await configure();
-
-    fixture.componentInstance.createForm.controls.name.setValue('Mates');
-    fixture.componentInstance.submitCreate();
+    await submitCreate('Termos');
+    findButton('Guardar categorías').click();
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    expect(store.create).not.toHaveBeenCalled();
-    const button = findButton('Creando…');
-    expect(button.disabled).toBe(true);
-  });
-
-  it('opens inline editing with the current name and cancels without sending', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    await configure();
-
-    findButton('Editar categoría').click();
-    fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector(
-      '#category-edit-name-c1',
-    ) as HTMLInputElement;
-    expect(input.value).toBe('Mates');
-
-    input.value = 'Termos';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    findButton('Cancelar').click();
-    fixture.detectChanges();
-
-    expect(store.rename).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('#category-edit-name-c1')).toBeNull();
-  });
-
-  it('renames a category with a trimmed name, updates the list and confirms', async () => {
-    categoriesSignal.set([
-      { id: 'c1', name: 'Mates' },
-      { id: 'c2', name: 'Termos' },
+    expect(store.saveOrder).toHaveBeenCalledWith([
+      { id: null, name: 'Mates', order: 1 },
+      { id: null, name: 'Termos', order: 2 },
     ]);
-    await configure();
-    const category = categoriesSignal()[0];
-
-    openEdit(category);
-    await submitEdit(category, '  Zapatos  ');
-
-    expect(store.rename).toHaveBeenCalledWith('c1', 'Zapatos');
-    expect(text()).toContain('Categoría actualizada correctamente.');
-    expect(fixture.nativeElement.querySelector('#category-edit-name-c1')).toBeNull();
-    const names = Array.from(
-      fixture.nativeElement.querySelectorAll('button[id^="category-header-"]'),
-    ).map((header) => (header as HTMLElement).textContent?.trim());
-    expect(names).toEqual(['Termos', 'Zapatos']);
-  });
-
-  it('rejects renaming to another existing category ignoring case without sending', async () => {
-    categoriesSignal.set([
-      { id: 'c1', name: 'Mates' },
-      { id: 'c2', name: 'Termos' },
-    ]);
-    await configure();
-    const category = categoriesSignal()[0];
-
-    openEdit(category);
-    await submitEdit(category, 'TERMOS');
-
-    expect(store.rename).not.toHaveBeenCalled();
-    expect(text()).toContain('Ya tenés una categoría con ese nombre.');
-    expect(fixture.componentInstance.editForm.controls.name.value).toBe('TERMOS');
-  });
-
-  it('keeps the edited name and shows an error when renaming fails', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    store.rename = vi.fn(() => throwError(() => new Error('boom')));
-    await configure();
-    const category = categoriesSignal()[0];
-
-    openEdit(category);
-    await submitEdit(category, 'Zapatos');
-
-    expect(fixture.componentInstance.editForm.controls.name.value).toBe('Zapatos');
-    expect(text()).toContain('No pudimos actualizar la categoría. Intentá de nuevo.');
-  });
-
-  it('blocks duplicate edits while updating the same category', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    updatingIdSignal.set('c1');
-    await configure();
-    const category = categoriesSignal()[0];
-
-    openEdit(category);
-    fixture.componentInstance.editForm.controls.name.setValue('Zapatos');
-    fixture.componentInstance.submitEdit(category);
-    fixture.detectChanges();
-
-    expect(store.rename).not.toHaveBeenCalled();
-    expect(findButton('Guardando…').disabled).toBe(true);
-  });
-
-  it('expands a collapsed group when editing it', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    await configure();
-    const category = categoriesSignal()[0];
-    fixture.componentInstance.toggleCategory('c1');
-    fixture.detectChanges();
-
-    openEdit(category);
-
-    expect(fixture.componentInstance.isCollapsed('c1')).toBe(false);
   });
 
   it('asks for confirmation before deleting and warns that products may lose their category', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
     await configure();
 
     findButton('Eliminar categoría').click();
@@ -439,7 +571,7 @@ describe('CategoriesView', () => {
   });
 
   it('closes the delete confirmation with Escape without deleting', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
     await configure();
 
     findButton('Eliminar categoría').click();
@@ -452,10 +584,10 @@ describe('CategoriesView', () => {
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('deletes a category after confirmation and shows a confirmation message', async () => {
+  it('deletes a category locally after confirmation and persists it on save', async () => {
     categoriesSignal.set([
-      { id: 'c1', name: 'Mates' },
-      { id: 'c2', name: 'Termos' },
+      { id: 'c1', name: 'Mates', order: 1 },
+      { id: 'c2', name: 'Termos', order: 2 },
     ]);
     await configure();
 
@@ -466,36 +598,32 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
     findDialogButton('Eliminar').click();
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
 
-    expect(store.remove).toHaveBeenCalledWith('c1');
-    expect(text()).toContain('Categoría eliminada correctamente.');
-    expect(text()).not.toContain('Mates');
+    expect(store.remove).not.toHaveBeenCalled();
+    expect(findNode('Mates')).toBeUndefined();
+    expect(text()).toContain('Categoría eliminada. Guardá los cambios para confirmarla.');
+    expect(findButton('Guardar categorías').disabled).toBe(false);
+
+    findButton('Guardar categorías').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(store.saveOrder).toHaveBeenCalledWith([{ id: 'c2', name: 'Termos', order: 1 }]);
   });
 
-  it('keeps the category and shows an error when deletion fails', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    store.remove = vi.fn(() => throwError(() => new Error('boom')));
+  it('removes a newly created local category without touching the backend', async () => {
     await configure();
+
+    await submitCreate('Mates');
+    expect(findNode('Mates')).toBeDefined();
 
     findButton('Eliminar categoría').click();
     fixture.detectChanges();
     findDialogButton('Eliminar').click();
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
 
-    expect(text()).toContain('No pudimos eliminar la categoría. Intentá de nuevo.');
-    expect(text()).toContain('Mates');
-  });
-
-  it('blocks deleting a category while a deletion is in progress', async () => {
-    categoriesSignal.set([{ id: 'c1', name: 'Mates' }]);
-    deletingIdSignal.set('c1');
-    await configure();
-
-    const deleteButton = findButton('Eliminar categoría');
-    expect(deleteButton.disabled).toBe(true);
+    expect(store.remove).not.toHaveBeenCalled();
+    expect(findNode('Mates')).toBeUndefined();
+    expect(findButton('Guardar categorías').disabled).toBe(true);
   });
 });

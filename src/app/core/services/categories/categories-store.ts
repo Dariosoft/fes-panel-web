@@ -1,12 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { EMPTY, Observable, catchError, finalize, tap, throwError } from 'rxjs';
-import { Category } from '../../models/category';
+import { Category, CategoryOrderItem } from '../../models/category';
 import { PendingCategoryOperation } from '../../models/pending-category-operation';
 import {
   categoryNamesEqual,
   normalizeCategoryName,
   sortCategoriesByName,
+  sortCategoriesByOrder,
 } from '../../utils/category-name';
 import { Session } from '../session/session';
 import { CategoryRecovery } from './category-recovery';
@@ -26,14 +27,17 @@ export class CategoriesStore {
   private readonly loadErrorSignal = signal<string | null>(null);
   private readonly creatingSignal = signal(false);
   private readonly updatingIdSignal = signal<string | null>(null);
+  private readonly savingSignal = signal(false);
   private readonly deletingIdSignal = signal<string | null>(null);
 
   readonly categories = this.categoriesSignal.asReadonly();
   readonly sortedCategories = computed(() => sortCategoriesByName(this.categoriesSignal()));
+  readonly orderedCategories = computed(() => sortCategoriesByOrder(this.categoriesSignal()));
   readonly loading = this.loadingSignal.asReadonly();
   readonly loadError = this.loadErrorSignal.asReadonly();
   readonly creating = this.creatingSignal.asReadonly();
   readonly updatingId = this.updatingIdSignal.asReadonly();
+  readonly saving = this.savingSignal.asReadonly();
   readonly deletingId = this.deletingIdSignal.asReadonly();
 
   constructor() {
@@ -97,6 +101,29 @@ export class CategoriesStore {
     );
   }
 
+  saveOrder(
+    categories: readonly CategoryOrderItem[],
+  ): Observable<Category[]> {
+    if (this.savingSignal()) {
+      return EMPTY;
+    }
+
+    const payload = categories.map((category) => ({
+      id: category.id ?? null,
+      name: normalizeCategoryName(category.name),
+      order: category.order,
+    }));
+    this.savingSignal.set(true);
+
+    return this.panelCategories.saveOrder(payload).pipe(
+      tap((saved) => this.categoriesSignal.set(saved)),
+      catchError((error: unknown) =>
+        this.fail(error, { kind: 'saveOrder', categories: payload }),
+      ),
+      finalize(() => this.savingSignal.set(false)),
+    );
+  }
+
   remove(id: string): Observable<void> {
     if (this.deletingIdSignal() !== null) {
       return EMPTY;
@@ -138,6 +165,10 @@ export class CategoriesStore {
         return operation.categoryId && operation.name
           ? this.panelCategories.rename(operation.categoryId, operation.name)
           : throwError(() => new Error('La operación pendiente no tiene categoría.'));
+      case 'saveOrder':
+        return operation.categories
+          ? this.panelCategories.saveOrder(operation.categories)
+          : throwError(() => new Error('La operación pendiente no tiene categorías.'));
       case 'delete':
         return operation.categoryId
           ? this.panelCategories.remove(operation.categoryId)

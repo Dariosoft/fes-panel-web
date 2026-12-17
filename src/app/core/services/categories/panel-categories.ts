@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { Category } from '../../models/category';
+import { Category, CategoryOrderItem } from '../../models/category';
 
 @Injectable({ providedIn: 'root' })
 export class PanelCategories {
@@ -27,6 +27,12 @@ export class PanelCategories {
       { name },
       { withCredentials: true },
     );
+  }
+
+  saveOrder(categories: readonly CategoryOrderItem[]): Observable<Category[]> {
+    return this.http.put<Category[]>(`${this.categoriesUrl}/order`, categories, {
+      withCredentials: true,
+    });
   }
 
   remove(id: string): Observable<void> {

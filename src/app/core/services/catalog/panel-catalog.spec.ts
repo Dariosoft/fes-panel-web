@@ -85,13 +85,13 @@ describe('PanelCatalog', () => {
         stock: null,
         description: null,
         stage: 'draft',
-        category: { id: 'category-1', name: 'Mates' },
+        category: { id: 'category-1', name: 'Mates', order: 2 },
         images: [],
         createdAt: '2026-01-01T00:00:00Z',
       },
     ]);
 
-    expect(products?.[0].category).toEqual({ id: 'category-1', name: 'Mates' });
+    expect(products?.[0].category).toEqual({ id: 'category-1', name: 'Mates', order: 2 });
   });
 
   it('treats products without an owner as unowned', () => {

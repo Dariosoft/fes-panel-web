@@ -1,0 +1,13 @@
+.category-graph {
+  --category-arrow-track: 2rem;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@media (min-width: 640px) {
+  .category-graph {
+    --category-arrow-track: 3rem;
+  }
+}

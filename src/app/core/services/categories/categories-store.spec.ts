@@ -67,6 +67,84 @@ describe('CategoriesStore', () => {
     ]);
   });
 
+  it('exposes categories ordered by their stored order', () => {
+    loadCategories([
+      { id: 'c1', name: 'Zapatos', order: 3 },
+      { id: 'c2', name: 'mates', order: 1 },
+      { id: 'c3', name: 'Camisa', order: 2 },
+    ]);
+
+    expect(store.orderedCategories().map((category) => category.name)).toEqual([
+      'mates',
+      'Camisa',
+      'Zapatos',
+    ]);
+  });
+
+  it('saves normalized category order, updates the list and blocks duplicate saves', () => {
+    loadCategories([
+      { id: 'c1', name: 'Mates', order: 1 },
+      { id: 'c2', name: 'Termos', order: 2 },
+    ]);
+    let saved: Category[] | undefined;
+
+    store
+      .saveOrder([
+        { id: 'c2', name: '  Termos  ', order: 1 },
+        { id: 'c1', name: 'Mates', order: 2 },
+      ])
+      .subscribe((result) => (saved = result));
+    expect(store.saving()).toBe(true);
+
+    store.saveOrder([{ id: 'c1', name: 'Mates', order: 1 }]).subscribe();
+
+    const request = httpTesting.expectOne(`${baseUrl}/order`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.body).toEqual([
+      { id: 'c2', name: 'Termos', order: 1 },
+      { id: 'c1', name: 'Mates', order: 2 },
+    ]);
+    const response = [
+      { id: 'c2', name: 'Termos', order: 1 },
+      { id: 'c1', name: 'Mates', order: 2 },
+    ];
+    request.flush(response);
+
+    expect(saved).toEqual(response);
+    expect(store.saving()).toBe(false);
+    expect(store.orderedCategories().map((category) => category.id)).toEqual(['c2', 'c1']);
+  });
+
+  it('sends null id for new categories when saving the visible state', () => {
+    loadCategories([]);
+
+    store
+      .saveOrder([{ id: null, name: '  Nueva  ', order: 1 }])
+      .subscribe();
+
+    const request = httpTesting.expectOne(`${baseUrl}/order`);
+    expect(request.request.body).toEqual([{ id: null, name: 'Nueva', order: 1 }]);
+    request.flush([{ id: 'c3', name: 'Nueva', order: 1 }]);
+  });
+
+  it('propagates order save errors keeping categories unchanged', () => {
+    loadCategories([{ id: 'c1', name: 'Mates', order: 1 }]);
+    let failed = false;
+
+    store
+      .saveOrder([{ id: 'c1', name: 'Mates', order: 1 }])
+      .subscribe({ error: () => (failed = true) });
+    httpTesting.expectOne(`${baseUrl}/order`).flush('error', {
+      status: 500,
+      statusText: 'Error',
+    });
+
+    expect(failed).toBe(true);
+    expect(store.saving()).toBe(false);
+    expect(store.orderedCategories()).toEqual([{ id: 'c1', name: 'Mates', order: 1 }]);
+  });
+
   it('keeps the list and exposes a Spanish error when loading fails', () => {
     loadCategories([{ id: 'c1', name: 'Mates' }]);
 

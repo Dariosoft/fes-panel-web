@@ -62,6 +62,24 @@ describe('PanelCategories', () => {
     expect(renamed).toEqual({ id: 'category-1', name: 'Termos' });
   });
 
+  it('saves the category order under the order path with credentials', () => {
+    let saved: Category[] | undefined;
+    const items = [
+      { id: 'category-2', name: 'Termos', order: 1 },
+      { id: 'category-1', name: 'Mates', order: 2 },
+    ];
+
+    panelCategories.saveOrder(items).subscribe((result) => (saved = result));
+
+    const request = httpTesting.expectOne(`${baseUrl}/order`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.body).toEqual(items);
+    request.flush(items);
+
+    expect(saved).toEqual(items);
+  });
+
   it('removes categories under the category path with credentials', () => {
     let completed = false;
     panelCategories.remove('category-1').subscribe(() => (completed = true));

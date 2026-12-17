@@ -1,4 +1,4 @@
-<app-page-layout>
+<app-page-layout [footer]="authenticated()">
   <div pageTitle>
     <p class="font-mono text-xs tracking-widest text-accent uppercase">Catálogo</p>
     <h1 class="mt-2 font-mono text-2xl leading-tight font-medium text-foreground md:text-3xl">
@@ -7,14 +7,16 @@
   </div>
 
   @if (authenticated()) {
-    <div pageActions class="hidden shrink-0 items-end gap-2 sm:flex">
+    <div pageActions class="hidden shrink-0 flex-wrap items-end gap-2 sm:flex">
       <button
         type="button"
-        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
-        (click)="focusCreateForm()"
+        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+        [disabled]="!isDirty() || store.saving()"
+        (click)="saveCategories()"
+        [title]="isDirty() ? 'Guardar cambios de categorías' : 'No hay cambios para guardar'"
       >
-        <lucide-icon [img]="newCategoryIcon" [size]="18" aria-hidden="true" />
-        Nueva categoría
+        <lucide-icon [img]="saveIcon" [size]="18" aria-hidden="true" />
+        {{ store.saving() ? 'Guardando…' : 'Guardar categorías' }}
       </button>
     </div>
   }
@@ -68,13 +70,18 @@
         <div>
           <button
             type="submit"
-            class="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
-            [disabled]="store.creating()"
+            class="inline-flex min-h-11 items-center justify-center rounded-md border border-accent px-4 text-sm font-medium text-accent transition-colors duration-200 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {{ store.creating() ? 'Creando…' : 'Crear categoría' }}
+            Crear categoría
           </button>
         </div>
       </form>
+
+      @if (isDirty()) {
+        <p class="text-xs text-muted-foreground" role="status">
+          Tenés cambios locales. Guardá las categorías para confirmarlos.
+        </p>
+      }
 
       @if (successNotice()) {
         <p
@@ -116,9 +123,7 @@
         </div>
       }
 
-      @if (
-        !store.loading() && !store.loadError() && store.sortedCategories().length === 0
-      ) {
+      @if (!store.loading() && !store.loadError() && draftCategories().length === 0) {
         <div class="rounded-md border border-dashed border-border p-5 text-center">
           <p class="text-sm leading-6 text-muted-foreground">
             Todavía no tenés categorías. Creá la primera para organizar tus productos.
@@ -133,136 +138,175 @@
         </div>
       }
 
-      @if (store.sortedCategories().length > 0) {
-        <ul class="flex flex-col gap-3">
-          @for (category of store.sortedCategories(); track category.id) {
-            <li class="rounded-md border border-white/20 bg-card/80 backdrop-blur-md">
-              <div class="flex items-center gap-2 p-3">
-                <button
-                  type="button"
-                  [id]="categoryHeaderId(category.id)"
-                  class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md px-1 text-left focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                  [attr.aria-expanded]="!isCollapsed(category.id)"
-                  [attr.aria-controls]="categoryPanelId(category.id)"
-                  (click)="toggleCategory(category.id)"
-                >
-                  <span class="truncate text-base font-medium text-foreground">
-                    {{ category.name }}
-                  </span>
-                  <lucide-icon
-                    class="shrink-0 text-muted-foreground"
-                    [img]="isCollapsed(category.id) ? expandIcon : collapseIcon"
-                    [size]="18"
-                    aria-hidden="true"
-                  />
-                </button>
-              </div>
+      @if (draftCategories().length > 0) {
+        <section
+          class="category-graph flex min-w-0 flex-col gap-2 rounded-md border border-white/20 bg-card/40 p-4 sm:p-6"
+          aria-label="Orden de categorías"
+        >
+          <p class="text-xs text-muted-foreground">
+            Arrastrá los nodos para ordenar las categorías. Los cambios se guardan con
+            «Guardar categorías».
+          </p>
 
-              <div
-                [id]="categoryPanelId(category.id)"
-                role="region"
-                [attr.aria-labelledby]="categoryHeaderId(category.id)"
-                class="border-t border-border p-4"
-                [attr.hidden]="isCollapsed(category.id) ? '' : null"
-                [attr.inert]="isCollapsed(category.id) ? '' : null"
-              >
-                @if (editingId() === category.id) {
-                  <form
-                    class="flex flex-col gap-3"
-                    [formGroup]="editForm"
-                    (ngSubmit)="submitEdit(category)"
-                  >
-                    <div class="flex flex-col gap-2">
-                      <label
-                        [for]="'category-edit-name-' + category.id"
-                        class="text-sm font-medium text-foreground"
-                      >
-                        Nombre de la categoría
-                      </label>
-                      <input
-                        [id]="'category-edit-name-' + category.id"
-                        type="text"
-                        formControlName="name"
-                        class="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                      />
-                      @if (
-                        editForm.controls.name.touched &&
-                        editForm.controls.name.errors?.['blank']
-                      ) {
-                        <p class="text-xs text-destructive" role="alert">
-                          Ingresá un nombre para la categoría.
-                        </p>
-                      }
-                      @if (
-                        editForm.controls.name.touched &&
-                        editForm.controls.name.errors?.['tooLong']
-                      ) {
-                        <p class="text-xs text-destructive" role="alert">
-                          El nombre no puede superar los {{ categoryNameMaxLength }} caracteres.
-                        </p>
-                      }
-                      @if (editError()) {
-                        <p class="text-xs text-destructive" role="alert">{{ editError() }}</p>
-                      }
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                      <button
-                        type="submit"
-                        class="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
-                        [disabled]="store.updatingId() === category.id"
-                      >
-                        {{ store.updatingId() === category.id ? 'Guardando…' : 'Guardar' }}
-                      </button>
-                      <button
-                        type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                        (click)="cancelEdit()"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </form>
-                } @else {
-                  <div class="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      class="inline-flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                      aria-label="Editar categoría"
-                      title="Editar categoría"
-                      (click)="requestEdit(category)"
-                    >
-                      <lucide-icon [img]="editIcon" [size]="18" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      class="inline-flex size-11 items-center justify-center rounded-md border border-destructive text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-                      aria-label="Eliminar categoría"
-                      title="Eliminar categoría"
-                      [disabled]="store.deletingId() === category.id"
-                      (click)="requestDelete(category)"
-                    >
-                      <lucide-icon [img]="deleteIcon" [size]="18" aria-hidden="true" />
-                    </button>
+          @for (row of rows(); track row.index) {
+            <div class="grid items-center" [style.grid-template-columns]="rowGridTemplate()">
+              @for (category of row.items; track category.id; let index = $index) {
+                @if (index > 0) {
+                  <div class="flex items-center justify-center text-foreground" aria-hidden="true">
+                    <lucide-icon [img]="arrowRightIcon" [size]="24" />
                   </div>
                 }
+                <div class="min-w-0">
+                  <ng-container
+                    [ngTemplateOutlet]="categoryNode"
+                    [ngTemplateOutletContext]="{ $implicit: category }"
+                  />
+                </div>
+              }
+            </div>
+
+            @if (row.hasConnector) {
+              <div class="relative h-12" aria-hidden="true">
+                <div
+                  class="absolute top-0 h-1/2 border-l-2 border-foreground/80"
+                  [style.left]="lastColumnCenter()"
+                ></div>
+                <div
+                  class="absolute top-1/2 border-t-2 border-foreground/80"
+                  [style.left]="edgeColumnOffset()"
+                  [style.right]="edgeColumnOffset()"
+                ></div>
+                <div
+                  class="absolute top-1/2 bottom-2 border-l-2 border-foreground/80"
+                  [style.left]="edgeColumnOffset()"
+                ></div>
+                <span
+                  class="absolute bottom-0 size-0 -translate-x-1/2 border-x-[6px] border-t-[8px] border-x-transparent border-t-foreground/80"
+                  [style.left]="edgeColumnOffset()"
+                ></span>
               </div>
-            </li>
+            }
           }
-        </ul>
+        </section>
       }
 
-      <div class="h-16 sm:hidden" aria-hidden="true"></div>
+      <ng-template #categoryNode let-category>
+        <div
+          class="flex min-h-14 min-w-0 flex-col gap-2 rounded-xl border-2 bg-card/90 px-3 py-2 text-center shadow-lg transition-[opacity,box-shadow,border-color] duration-200 ease-out sm:flex-row sm:items-center"
+          [class.border-accent]="isDragOver(category) || isEditing(category)"
+          [class.border-white/20]="!isDragOver(category) && !isEditing(category)"
+          [class.opacity-50]="isDragging(category)"
+          [class.cursor-grabbing]="isDragging(category)"
+          [class.cursor-grab]="!isDragging(category) && !isEditing(category)"
+          [attr.aria-label]="'Categoría ' + category.name"
+          [attr.draggable]="isEditing(category) ? null : 'true'"
+          (dragstart)="startDrag($event, category)"
+          (dragover)="dragOver($event, category)"
+          (dragleave)="dragLeave(category)"
+          (drop)="drop($event, category)"
+          (dragend)="endDrag()"
+        >
+          @if (isEditing(category)) {
+            <form
+              class="flex min-w-0 flex-1 flex-col gap-1"
+              [formGroup]="editForm"
+              (ngSubmit)="submitEdit(category)"
+            >
+              <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center">
+                <input
+                  type="text"
+                  formControlName="name"
+                  [attr.aria-label]="'Nombre de ' + category.name"
+                  class="min-h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-center text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                />
+                <div class="flex shrink-0 items-center justify-center gap-1 sm:contents">
+                  <button
+                    type="submit"
+                    class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                    aria-label="Confirmar nombre"
+                    title="Confirmar nombre"
+                  >
+                    <lucide-icon [img]="checkIcon" [size]="16" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                    aria-label="Cancelar edición"
+                    title="Cancelar edición"
+                    (click)="cancelEdit()"
+                  >
+                    <lucide-icon [img]="cancelIcon" [size]="16" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              @if (editForm.controls.name.touched && editForm.controls.name.errors?.['blank']) {
+                <p class="text-xs text-destructive" role="alert">
+                  Ingresá un nombre para la categoría.
+                </p>
+              }
+              @if (editForm.controls.name.touched && editForm.controls.name.errors?.['tooLong']) {
+                <p class="text-xs text-destructive" role="alert">
+                  El nombre no puede superar los {{ categoryNameMaxLength }} caracteres.
+                </p>
+              }
+              @if (editError()) {
+                <p class="text-xs text-destructive" role="alert">{{ editError() }}</p>
+              }
+            </form>
+          } @else {
+            <span
+              class="order-1 min-w-0 break-words text-base font-semibold text-foreground sm:order-2 sm:flex-1 sm:text-lg"
+            >
+              {{ category.name }}
+            </span>
+            <div class="order-2 flex items-center justify-between gap-2 sm:contents">
+              <lucide-icon
+                class="shrink-0 text-muted-foreground sm:order-1"
+                [img]="dragIcon"
+                [size]="18"
+                aria-hidden="true"
+              />
+              <div class="flex shrink-0 items-center gap-1 sm:order-3">
+                <button
+                  type="button"
+                  class="inline-flex size-9 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  aria-label="Editar categoría"
+                  title="Editar categoría"
+                  (click)="requestEdit(category)"
+                >
+                  <lucide-icon [img]="editIcon" [size]="16" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex size-9 items-center justify-center rounded-md border border-destructive text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  aria-label="Eliminar categoría"
+                  title="Eliminar categoría"
+                  (click)="requestDelete(category)"
+                >
+                  <lucide-icon [img]="deleteIcon" [size]="16" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </ng-template>
+
+    </div>
+  }
+
+  @if (authenticated()) {
+    <div pageFooter class="flex border-t border-border bg-background py-3 sm:hidden">
+      <button
+        type="button"
+        class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+        [disabled]="!isDirty() || store.saving()"
+        (click)="saveCategories()"
+      >
+        {{ store.saving() ? 'Guardando…' : 'Guardar categorías' }}
+      </button>
     </div>
   }
 </app-page-layout>
-
-@if (authenticated()) {
-  <app-floating-menu
-    class="sm:hidden"
-    menuLabel="Acciones de categorías"
-    [items]="floatingActions"
-  />
-}
 
 <app-confirm-dialog
   [open]="pendingDelete() !== null"

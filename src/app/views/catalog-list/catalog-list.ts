@@ -2,6 +2,8 @@ import { NgClass } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   Funnel,
@@ -41,6 +43,17 @@ const ACTION_LABELS: Record<CatalogActionKind, string> = {
   publishCatalog: 'Publicar catálogo',
 };
 
+const UNCATEGORIZED_GROUP_KEY = 'uncategorized';
+const UNCATEGORIZED_HEADING = 'Sin categoria';
+
+interface CatalogProductGroup {
+  key: string;
+  heading: string;
+  uncategorized: boolean;
+  order: number;
+  products: CatalogProduct[];
+}
+
 @Component({
   selector: 'app-catalog-list-view',
   standalone: true,
@@ -77,6 +90,8 @@ export class CatalogListView implements OnInit {
   readonly deleteIcon = Trash2;
   readonly publishCatalogIcon = Eye;
   readonly newProductIcon = Plus;
+  readonly collapseIcon = ChevronUp;
+  readonly expandIcon = ChevronDown;
 
   readonly floatingActions = computed<readonly FloatingMenuItem[]>(() => [
     {
@@ -97,23 +112,42 @@ export class CatalogListView implements OnInit {
   readonly pendingAction = signal<CatalogAction | null>(null);
   readonly actionError = signal<string | null>(null);
   readonly savedNotice = signal(false);
+  readonly collapsedGroupKeys = signal<ReadonlySet<string>>(new Set());
 
   readonly hasLocalProducts = computed(() => this.catalog.localGroup().length > 0);
 
-  readonly groups = computed(() => {
-    const groups: { heading: string; products: CatalogProduct[] }[] = [];
-    const local = this.catalog.localGroup();
-    const account = this.catalog.accountGroup();
-    if (local.length > 0) {
-      groups.push({
-        heading: this.authenticated() ? 'Locales sin dueño' : 'Productos locales',
-        products: local,
+  readonly groups = computed<CatalogProductGroup[]>(() => {
+    const grouped = new Map<string, CatalogProductGroup>();
+    const addProduct = (product: CatalogProduct): void => {
+      const key = product.category?.id ?? UNCATEGORIZED_GROUP_KEY;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.products.push(product);
+        return;
+      }
+      grouped.set(key, {
+        key,
+        heading: product.category?.name ?? UNCATEGORIZED_HEADING,
+        uncategorized: product.category === null,
+        order: product.category?.order ?? Number.MAX_SAFE_INTEGER,
+        products: [product],
       });
-    }
-    if (account.length > 0) {
-      groups.push({ heading: 'De tu cuenta', products: account });
-    }
-    return groups;
+    };
+
+    this.catalog.localGroup().forEach(addProduct);
+    this.catalog.accountGroup().forEach(addProduct);
+
+    return [...grouped.values()].sort((left, right) => {
+      if (left.uncategorized !== right.uncategorized) {
+        return left.uncategorized ? 1 : -1;
+      }
+      if (left.order !== right.order) {
+        return left.order - right.order;
+      }
+      return left.heading.localeCompare(right.heading, undefined, {
+        sensitivity: 'base',
+      });
+    });
   });
 
   readonly dialogTitle = computed(() => {
@@ -170,6 +204,30 @@ export class CatalogListView implements OnInit {
 
   onFilterInput(event: Event): void {
     this.filterDraft.set((event.target as HTMLInputElement).value);
+  }
+
+  isGroupCollapsed(key: string): boolean {
+    return this.collapsedGroupKeys().has(key);
+  }
+
+  toggleGroup(key: string): void {
+    this.collapsedGroupKeys.update((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  }
+
+  groupHeaderId(key: string): string {
+    return `catalog-group-header-${key}`;
+  }
+
+  groupPanelId(key: string): string {
+    return `catalog-group-panel-${key}`;
   }
 
   applyFilters(): void {

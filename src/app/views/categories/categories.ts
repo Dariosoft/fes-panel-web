@@ -1,9 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   OnInit,
   computed,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -14,18 +17,19 @@ import {
   ValidationErrors,
 } from '@angular/forms';
 import {
-  ChevronDown,
-  ChevronUp,
+  ArrowRight,
+  Check,
+  GripVertical,
   LucideAngularModule,
   Pencil,
-  Plus,
+  Save,
   Trash2,
+  X,
 } from 'lucide-angular';
 import { ConfirmDialog } from '../../core/components/confirm-dialog/confirm-dialog';
-import { FloatingMenu, FloatingMenuItem } from '../../core/components/floating-menu/floating-menu';
 import { CATEGORY_NAME_MAX_LENGTH } from '../../core/constants/category-limits';
 import { PageLayout } from '../../core/layouts/page-layout/page-layout';
-import { Category } from '../../core/models/category';
+import { Category, CategoryOrderItem } from '../../core/models/category';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
 import {
@@ -33,6 +37,7 @@ import {
   isBlankCategoryName,
   isCategoryNameTooLong,
   normalizeCategoryName,
+  sortCategoriesByOrder,
 } from '../../core/utils/category-name';
 
 function categoryNameValidator(control: AbstractControl<string>): ValidationErrors | null {
@@ -45,37 +50,61 @@ function categoryNameValidator(control: AbstractControl<string>): ValidationErro
   return null;
 }
 
+const LOCAL_CATEGORY_ID_PREFIX = 'local-';
+
+interface CategoryGraphRow {
+  index: number;
+  items: readonly Category[];
+  hasConnector: boolean;
+}
+
 @Component({
   selector: 'app-categories-view',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
     PageLayout,
-    FloatingMenu,
     ConfirmDialog,
     LucideAngularModule,
   ],
   templateUrl: './categories.html',
+  styleUrl: './categories.css',
   host: { class: 'flex min-h-0 flex-1 flex-col' },
 })
 export class CategoriesView implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   readonly session = inject(Session);
   readonly store = inject(CategoriesStore);
 
   readonly authenticated = this.session.authenticated;
-  readonly newCategoryIcon = Plus;
   readonly editIcon = Pencil;
   readonly deleteIcon = Trash2;
-  readonly collapseIcon = ChevronUp;
-  readonly expandIcon = ChevronDown;
+  readonly saveIcon = Save;
+  readonly dragIcon = GripVertical;
+  readonly checkIcon = Check;
+  readonly cancelIcon = X;
+  readonly arrowRightIcon = ArrowRight;
   readonly successNotice = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
-  readonly collapsedIds = signal<ReadonlySet<string>>(new Set());
   readonly editingId = signal<string | null>(null);
   readonly pendingDelete = signal<Category | null>(null);
+  readonly draggedId = signal<string | null>(null);
+  readonly dragOverId = signal<string | null>(null);
 
   readonly categoryNameMaxLength = CATEGORY_NAME_MAX_LENGTH;
+  readonly columns = signal(2);
+  readonly edgeColumnOffset = computed(() => {
+    const columns = this.columns();
+    return `calc((100% - ${columns - 1} * var(--category-arrow-track)) / ${columns * 2})`;
+  });
+  readonly lastColumnCenter = computed(() => `calc(100% - ${this.edgeColumnOffset()})`);
+  readonly rowGridTemplate = computed(() =>
+    Array.from({ length: this.columns() }, (_, index) =>
+      index === 0 ? 'minmax(0, 1fr)' : 'var(--category-arrow-track) minmax(0, 1fr)',
+    ).join(' '),
+  );
   readonly editError = signal<string | null>(null);
   readonly createForm = this.formBuilder.nonNullable.group({
     name: ['', categoryNameValidator],
@@ -86,15 +115,57 @@ export class CategoriesView implements OnInit {
 
   private readonly createNameInput =
     viewChild<ElementRef<HTMLInputElement>>('createNameInput');
+  private localCategorySequence = 0;
 
-  readonly floatingActions: readonly FloatingMenuItem[] = [
-    {
-      id: 'new-category',
-      label: 'Nueva categoría',
-      icon: this.newCategoryIcon,
-      action: () => this.focusCreateForm(),
-    },
-  ];
+  readonly savedCategories = computed(() => sortCategoriesByOrder(this.store.orderedCategories()));
+  readonly draftCategories = linkedSignal<Category[]>(() => this.savedCategories());
+  readonly isDirty = computed(() => {
+    const draft = this.draftCategories();
+    const saved = this.savedCategories();
+    return (
+      draft.length !== saved.length ||
+      draft.some((category, index) => {
+        const original = saved[index];
+        return (
+          !original ||
+          category.id !== original.id ||
+          normalizeCategoryName(category.name) !== normalizeCategoryName(original.name)
+        );
+      })
+    );
+  });
+
+  readonly rows = computed<CategoryGraphRow[]>(() => {
+    const categories = this.draftCategories();
+    const columns = this.columns();
+    const rows: CategoryGraphRow[] = [];
+    for (let start = 0; start < categories.length; start += columns) {
+      const index = start / columns;
+      rows.push({
+        index,
+        items: categories.slice(start, start + columns),
+        hasConnector: start + columns < categories.length,
+      });
+    }
+    return rows;
+  });
+
+  constructor() {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const largeQuery = window.matchMedia('(min-width: 1024px)');
+      const extraLargeQuery = window.matchMedia('(min-width: 1280px)');
+      const updateColumns = (): void => {
+        this.columns.set(extraLargeQuery.matches ? 4 : largeQuery.matches ? 3 : 2);
+      };
+      updateColumns();
+      largeQuery.addEventListener('change', updateColumns);
+      extraLargeQuery.addEventListener('change', updateColumns);
+      this.destroyRef.onDestroy(() => {
+        largeQuery.removeEventListener('change', updateColumns);
+        extraLargeQuery.removeEventListener('change', updateColumns);
+      });
+    }
+  }
 
   readonly deleteDialogMessage = computed(() => {
     const category = this.pendingDelete();
@@ -126,57 +197,30 @@ export class CategoriesView implements OnInit {
       this.createForm.markAllAsTouched();
       return;
     }
-    if (this.store.creating()) {
+
+    const name = normalizeCategoryName(this.createForm.controls.name.value);
+    const existing = this.draftCategories().some((category) =>
+      categoryNamesEqual(category.name, name),
+    );
+    this.createForm.reset({ name: '' });
+
+    if (existing) {
+      this.successNotice.set('Esa categoría ya existía y se muestra en el grafo.');
       return;
     }
 
-    const name = normalizeCategoryName(this.createForm.controls.name.value);
-    const existing = this.store
-      .sortedCategories()
-      .find((category) => categoryNamesEqual(category.name, name));
-
-    this.store.create(name).subscribe({
-      next: (category) => {
-        this.createForm.reset({ name: '' });
-        this.expandCategory(category.id);
-        this.successNotice.set(
-          existing
-            ? 'Esa categoría ya existía y se muestra en el listado.'
-            : 'Categoría creada correctamente.',
-        );
+    this.draftCategories.update((categories) => [
+      ...categories,
+      {
+        id: this.nextLocalCategoryId(),
+        name,
+        order: categories.length + 1,
       },
-      error: () => {
-        this.actionError.set('No pudimos crear la categoría. Intentá de nuevo.');
-      },
-    });
-  }
-
-  isCollapsed(id: string): boolean {
-    return this.collapsedIds().has(id);
-  }
-
-  toggleCategory(id: string): void {
-    this.collapsedIds.update((current) => {
-      const next = new Set(current);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }
-
-  categoryHeaderId(id: string): string {
-    return `category-header-${id}`;
-  }
-
-  categoryPanelId(id: string): string {
-    return `category-panel-${id}`;
+    ]);
+    this.successNotice.set('Categoría agregada. Guardá los cambios para confirmarla.');
   }
 
   requestEdit(category: Category): void {
-    this.expandCategory(category.id);
     this.successNotice.set(null);
     this.editError.set(null);
     this.editingId.set(category.id);
@@ -197,32 +241,118 @@ export class CategoriesView implements OnInit {
       this.editForm.markAllAsTouched();
       return;
     }
-    if (this.store.updatingId() === category.id) {
-      return;
-    }
 
     const name = normalizeCategoryName(this.editForm.controls.name.value);
-    const hasConflict = this.store
-      .sortedCategories()
-      .some(
-        (candidate) =>
-          candidate.id !== category.id && categoryNamesEqual(candidate.name, name),
-      );
+    const hasConflict = this.draftCategories().some(
+      (candidate) =>
+        candidate.id !== category.id && categoryNamesEqual(candidate.name, name),
+    );
     if (hasConflict) {
       this.editError.set('Ya tenés una categoría con ese nombre.');
       return;
     }
 
-    this.store.rename(category.id, name).subscribe({
-      next: (updated) => {
-        this.editingId.set(null);
-        this.editError.set(null);
-        this.editForm.reset({ name: '' });
-        this.expandCategory(updated.id);
-        this.successNotice.set('Categoría actualizada correctamente.');
+    this.draftCategories.update((categories) =>
+      categories.map((candidate) =>
+        candidate.id === category.id ? { ...candidate, name } : candidate,
+      ),
+    );
+    this.cancelEdit();
+  }
+
+  isEditing(category: Category): boolean {
+    return this.editingId() === category.id;
+  }
+
+  isDragging(category: Category): boolean {
+    return this.draggedId() === category.id;
+  }
+
+  isDragOver(category: Category): boolean {
+    return this.dragOverId() === category.id;
+  }
+
+  startDrag(event: DragEvent, category: Category): void {
+    if (this.isEditing(category)) {
+      event.preventDefault();
+      return;
+    }
+    this.draggedId.set(category.id);
+    this.successNotice.set(null);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', category.id);
+    }
+  }
+
+  dragOver(event: DragEvent, category: Category): void {
+    if (!this.draggedId() || this.draggedId() === category.id) {
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverId.set(category.id);
+  }
+
+  dragLeave(category: Category): void {
+    if (this.dragOverId() === category.id) {
+      this.dragOverId.set(null);
+    }
+  }
+
+  drop(event: DragEvent, target: Category): void {
+    event.preventDefault();
+    const draggedId = this.draggedId() ?? event.dataTransfer?.getData('text/plain') ?? null;
+    this.dragOverId.set(null);
+    this.draggedId.set(null);
+    if (!draggedId || draggedId === target.id) {
+      return;
+    }
+    this.moveCategory(draggedId, target.id);
+  }
+
+  endDrag(): void {
+    this.draggedId.set(null);
+    this.dragOverId.set(null);
+  }
+
+  moveCategory(draggedId: string, targetId: string): void {
+    this.draftCategories.update((categories) => {
+      const from = categories.findIndex((category) => category.id === draggedId);
+      const to = categories.findIndex((category) => category.id === targetId);
+      if (from === -1 || to === -1 || from === to) {
+        return categories;
+      }
+      const next = [...categories];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next.map((category, index) => ({ ...category, order: index + 1 }));
+    });
+    this.successNotice.set(null);
+    this.actionError.set(null);
+  }
+
+  saveCategories(): void {
+    if (!this.isDirty() || this.store.saving()) {
+      return;
+    }
+    this.successNotice.set(null);
+    this.actionError.set(null);
+    const payload: CategoryOrderItem[] = this.draftCategories().map((category, index) => ({
+      id: category.id.startsWith(LOCAL_CATEGORY_ID_PREFIX) ? null : category.id,
+      name: normalizeCategoryName(category.name),
+      order: index + 1,
+    }));
+
+    this.store.saveOrder(payload).subscribe({
+      next: () => {
+        this.cancelEdit();
+        this.successNotice.set('Categorías guardadas correctamente.');
       },
       error: () => {
-        this.editError.set('No pudimos actualizar la categoría. Intentá de nuevo.');
+        this.actionError.set('No pudimos guardar las categorías. Intentá de nuevo.');
       },
     });
   }
@@ -237,35 +367,26 @@ export class CategoriesView implements OnInit {
 
   confirmDelete(): void {
     const category = this.pendingDelete();
-    if (!category || this.store.deletingId() === category.id) {
+    if (!category) {
       return;
     }
 
     this.pendingDelete.set(null);
     this.successNotice.set(null);
     this.actionError.set(null);
-
-    this.store.remove(category.id).subscribe({
-      next: () => {
-        if (this.editingId() === category.id) {
-          this.cancelEdit();
-        }
-        this.successNotice.set('Categoría eliminada correctamente.');
-      },
-      error: () => {
-        this.actionError.set('No pudimos eliminar la categoría. Intentá de nuevo.');
-      },
-    });
+    this.draftCategories.update((categories) =>
+      categories
+        .filter((candidate) => candidate.id !== category.id)
+        .map((candidate, index) => ({ ...candidate, order: index + 1 })),
+    );
+    if (this.editingId() === category.id) {
+      this.cancelEdit();
+    }
+    this.successNotice.set('Categoría eliminada. Guardá los cambios para confirmarla.');
   }
 
-  private expandCategory(id: string): void {
-    this.collapsedIds.update((current) => {
-      if (!current.has(id)) {
-        return current;
-      }
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
+  private nextLocalCategoryId(): string {
+    this.localCategorySequence += 1;
+    return `${LOCAL_CATEGORY_ID_PREFIX}${this.localCategorySequence}`;
   }
 }

@@ -64,6 +64,16 @@ describe('CategorySelector', () => {
     ]);
   });
 
+  it('labels the category field as optional', () => {
+    configure();
+
+    const label = fixture.nativeElement.querySelector('label') as HTMLLabelElement;
+    expect(label.textContent).toContain('Categoría');
+    expect(label.textContent).toContain('(opcional)');
+    const helper = label.querySelector('span');
+    expect(helper?.className).toContain('text-muted-foreground');
+  });
+
   it('exposes combobox and listbox ARIA attributes', () => {
     configure();
     const input = combobox();

@@ -122,6 +122,111 @@ describe('CatalogListView', () => {
     expect(text).toContain('Mate');
   });
 
+  it('groups products by category and places uncategorized products under Sin categoria', async () => {
+    authenticated = true;
+    catalog.localGroup.set([
+      buildProduct({
+        id: 'local-1',
+        name: 'Yerba local',
+        origin: PRODUCT_ORIGIN.local,
+        owned: false,
+      }),
+    ]);
+    catalog.accountGroup.set([
+      buildProduct({ id: 'server-1', name: 'Mate', category: { id: 'c-mates', name: 'Mates' } }),
+      buildProduct({ id: 'server-2', name: 'Termo', category: { id: 'c-termos', name: 'termos' } }),
+      buildProduct({ id: 'server-3', name: 'Yerba', category: null }),
+    ]);
+    await createView();
+
+    const headers = Array.from(
+      fixture.nativeElement.querySelectorAll('button[id^="catalog-group-header-"]'),
+    ) as HTMLButtonElement[];
+    expect(headers.map((header) => header.textContent?.trim())).toEqual([
+      'Mates',
+      'termos',
+      'Sin categoria',
+    ]);
+
+    const panels = headers.map(
+      (header) =>
+        fixture.nativeElement.querySelector(
+          `#${header.getAttribute('aria-controls')}`,
+        ) as HTMLElement,
+    );
+    expect(panels[0].textContent).toContain('Mate');
+    expect(panels[1].textContent).toContain('Termo');
+    expect(panels[2].textContent).toContain('Yerba');
+    expect(panels[2].textContent).toContain('Yerba local');
+  });
+
+  it('orders categorized groups by their stored category order', async () => {
+    authenticated = true;
+    catalog.accountGroup.set([
+      buildProduct({
+        id: 'server-1',
+        name: 'Mate',
+        category: { id: 'c-zapatos', name: 'Zapatos', order: 1 },
+      }),
+      buildProduct({
+        id: 'server-2',
+        name: 'Termo',
+        category: { id: 'c-accesorios', name: 'Accesorios', order: 2 },
+      }),
+      buildProduct({
+        id: 'server-3',
+        name: 'Yerba',
+        category: null,
+      }),
+    ]);
+    await createView();
+
+    const headers = Array.from(
+      fixture.nativeElement.querySelectorAll('button[id^="catalog-group-header-"]'),
+    ) as HTMLButtonElement[];
+    expect(headers.map((header) => header.textContent?.trim())).toEqual([
+      'Zapatos',
+      'Accesorios',
+      'Sin categoria',
+    ]);
+  });
+
+  it('renders category groups expanded by default and toggles one group independently', async () => {
+    catalog.accountGroup.set([
+      buildProduct({ id: 'server-1', category: { id: 'c-mates', name: 'Mates' } }),
+      buildProduct({ id: 'server-2', category: { id: 'c-termos', name: 'Termos' } }),
+    ]);
+    await createView();
+
+    const headers = Array.from(
+      fixture.nativeElement.querySelectorAll('button[id^="catalog-group-header-"]'),
+    ) as HTMLButtonElement[];
+    headers.forEach((header) => {
+      expect(header.getAttribute('aria-expanded')).toBe('true');
+      const panel = fixture.nativeElement.querySelector(
+        `#${header.getAttribute('aria-controls')}`,
+      ) as HTMLElement;
+      expect(panel.hasAttribute('aria-hidden')).toBe(false);
+      expect(panel.hasAttribute('inert')).toBe(false);
+    });
+
+    headers[0].click();
+    fixture.detectChanges();
+
+    expect(headers[0].getAttribute('aria-expanded')).toBe('false');
+    const firstPanel = fixture.nativeElement.querySelector(
+      `#${headers[0].getAttribute('aria-controls')}`,
+    ) as HTMLElement;
+    expect(firstPanel.getAttribute('aria-hidden')).toBe('true');
+    expect(firstPanel.hasAttribute('inert')).toBe(true);
+    expect(headers[1].getAttribute('aria-expanded')).toBe('true');
+
+    headers[0].click();
+    fixture.detectChanges();
+
+    expect(headers[0].getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('warns that local products can be lost when closing the page', async () => {
     catalog.localGroup.set([
       buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false }),
