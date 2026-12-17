@@ -113,124 +113,144 @@
     </div>
   }
 
-  @for (group of groups(); track group.key) {
-    <section
-      class="min-w-0 w-full rounded-md border border-white/20 bg-card/80 backdrop-blur-md"
-      [attr.aria-label]="group.heading"
-    >
-      <button
-        type="button"
-        [id]="groupHeaderId(group.key)"
-        class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-4 py-3 text-left focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-        [attr.aria-expanded]="!isGroupCollapsed(group.key)"
-        [attr.aria-controls]="groupPanelId(group.key)"
-        (click)="toggleGroup(group.key)"
+  @if (showCategoryGroups()) {
+    @for (group of groups(); track group.key) {
+      <section
+        class="min-w-0 w-full rounded-md border border-white/20 bg-card/80 backdrop-blur-md"
+        [attr.aria-label]="group.heading"
       >
-        <span class="truncate text-base font-medium text-foreground">
-          {{ group.heading }}
-        </span>
-        <lucide-icon
-          class="shrink-0 text-muted-foreground"
-          [img]="isGroupCollapsed(group.key) ? expandIcon : collapseIcon"
-          [size]="18"
-          aria-hidden="true"
-        />
-      </button>
+        <button
+          type="button"
+          [id]="groupHeaderId(group.key)"
+          class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-4 py-3 text-left focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-expanded]="!isGroupCollapsed(group.key)"
+          [attr.aria-controls]="groupPanelId(group.key)"
+          (click)="toggleGroup(group.key)"
+        >
+          <span class="truncate text-base font-medium text-foreground">
+            {{ group.heading }}
+          </span>
+          <lucide-icon
+            class="shrink-0 text-muted-foreground"
+            [img]="isGroupCollapsed(group.key) ? expandIcon : collapseIcon"
+            [size]="18"
+            aria-hidden="true"
+          />
+        </button>
 
-      <div
-        class="grid transition-[grid-template-rows] duration-500 ease-in-out-circ motion-reduce:transition-none"
-        [style.grid-template-rows]="isGroupCollapsed(group.key) ? '0fr' : '1fr'"
-      >
-        <div class="min-h-0 overflow-hidden">
-          <div
-            [id]="groupPanelId(group.key)"
-            role="region"
-            [attr.aria-labelledby]="groupHeaderId(group.key)"
-            class="min-w-0 border-t border-white/20 p-3 sm:p-4"
-            [attr.aria-hidden]="isGroupCollapsed(group.key) ? 'true' : null"
-            [attr.inert]="isGroupCollapsed(group.key) ? '' : null"
-          >
-        <ul class="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
-          @for (product of group.products; track product.id) {
-            <li
-              class="flex min-w-0 max-w-full gap-3 rounded-md border border-white/20 bg-card/80 p-4 backdrop-blur-md"
-              [ngClass]="{ 'inset-ring-1 inset-ring-destructive/60': !product.owned }"
+        <div
+          class="grid transition-[grid-template-rows] duration-500 ease-in-out-circ motion-reduce:transition-none"
+          [style.grid-template-rows]="isGroupCollapsed(group.key) ? '0fr' : '1fr'"
+        >
+          <div class="min-h-0 overflow-hidden">
+            <div
+              [id]="groupPanelId(group.key)"
+              role="region"
+              [attr.aria-labelledby]="groupHeaderId(group.key)"
+              class="min-w-0 border-t border-white/20 p-3 sm:p-4"
+              [attr.aria-hidden]="isGroupCollapsed(group.key) ? 'true' : null"
+              [attr.inert]="isGroupCollapsed(group.key) ? '' : null"
             >
-            <div class="flex min-w-0 flex-1 flex-col gap-3">
-              <div class="min-w-0">
-                <p class="truncate text-base font-medium text-foreground">{{ product.name }}</p>
-                <p class="mt-1 text-sm text-muted-foreground">
-                  {{ product.price }} {{ product.currency }}
-                  @if (product.stock !== undefined) {
-                    <span>· Stock: {{ product.stock }}</span>
-                  }
-                </p>
-              </div>
-
-              <app-status-pill
-                [label]="isPublished(product) ? 'Etapa: Publicado' : 'Etapa: Borrador'"
-                [tone]="isPublished(product) ? 'accent' : 'muted'"
-              />
-
-              <div class="flex flex-wrap gap-2">
-                @if (isDraft(product)) {
-                  <button
-                    type="button"
-                    class="inline-flex size-11 items-center justify-center rounded-md bg-accent text-on-accent hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-accent"
-                    aria-label="Publicar"
-                    [attr.aria-disabled]="!authenticated()"
-                    [attr.aria-describedby]="authenticated() ? null : 'publish-hint'"
-                    [title]="authenticated() ? 'Publicar' : 'Iniciá sesión para publicar'"
-                    (click)="requestPublish(product)"
-                  >
-                    <lucide-icon [img]="publishIcon" [size]="18" aria-hidden="true" />
-                  </button>
+              <ul class="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+                @for (product of group.products; track product.id) {
+                  <ng-container
+                    [ngTemplateOutlet]="productCard"
+                    [ngTemplateOutletContext]="{ $implicit: product }"
+                  />
                 }
-
-                @if (isPublished(product)) {
-                  <button
-                    type="button"
-                    class="inline-flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                    aria-label="Despublicar"
-                    title="Despublicar"
-                    (click)="requestUnpublish(product)"
-                  >
-                    <lucide-icon [img]="unpublishIcon" [size]="18" aria-hidden="true" />
-                  </button>
-                }
-
-                <a
-                  [routerLink]="['/catalog', product.id, 'edit']"
-                  class="inline-flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                  aria-label="Editar"
-                  title="Editar"
-                >
-                  <lucide-icon [img]="editIcon" [size]="18" aria-hidden="true" />
-                </a>
-
-                <button
-                  type="button"
-                  class="inline-flex size-11 items-center justify-center rounded-md border border-destructive text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                  aria-label="Eliminar"
-                  title="Eliminar"
-                  (click)="requestDelete(product)"
-                >
-                  <lucide-icon [img]="deleteIcon" [size]="18" aria-hidden="true" />
-                </button>
-              </div>
+              </ul>
             </div>
-
-              @if (product.images.length > 0) {
-                <app-gallery [images]="product.images" [alt]="product.name" />
-              }
-            </li>
-          }
-          </ul>
           </div>
         </div>
-      </div>
+      </section>
+    }
+  } @else if (groups().length > 0) {
+    <section aria-label="Productos">
+      <ul class="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+        @for (product of groups()[0].products; track product.id) {
+          <ng-container
+            [ngTemplateOutlet]="productCard"
+            [ngTemplateOutletContext]="{ $implicit: product }"
+          />
+        }
+      </ul>
     </section>
   }
+
+  <ng-template #productCard let-product>
+    <li
+      class="flex min-w-0 max-w-full gap-3 rounded-md border border-white/20 bg-card/80 p-4 backdrop-blur-md"
+      [ngClass]="{ 'inset-ring-1 inset-ring-destructive/60': !product.owned }"
+    >
+      <div class="flex min-w-0 flex-1 flex-col gap-3">
+        <div class="min-w-0">
+          <p class="truncate text-base font-medium text-foreground">{{ product.name }}</p>
+          <p class="mt-1 text-sm text-muted-foreground">
+            {{ product.price }} {{ product.currency }}
+            @if (product.stock !== undefined) {
+              <span>· Stock: {{ product.stock }}</span>
+            }
+          </p>
+        </div>
+
+        <app-status-pill
+          [label]="isPublished(product) ? 'Etapa: Publicado' : 'Etapa: Borrador'"
+          [tone]="isPublished(product) ? 'accent' : 'muted'"
+        />
+
+        <div class="flex flex-wrap gap-2">
+          @if (isDraft(product)) {
+            <button
+              type="button"
+              class="inline-flex size-11 items-center justify-center rounded-md bg-accent text-on-accent hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-accent"
+              aria-label="Publicar"
+              [attr.aria-disabled]="!authenticated()"
+              [attr.aria-describedby]="authenticated() ? null : 'publish-hint'"
+              [title]="authenticated() ? 'Publicar' : 'Iniciá sesión para publicar'"
+              (click)="requestPublish(product)"
+            >
+              <lucide-icon [img]="publishIcon" [size]="18" aria-hidden="true" />
+            </button>
+          }
+
+          @if (isPublished(product)) {
+            <button
+              type="button"
+              class="inline-flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+              aria-label="Despublicar"
+              title="Despublicar"
+              (click)="requestUnpublish(product)"
+            >
+              <lucide-icon [img]="unpublishIcon" [size]="18" aria-hidden="true" />
+            </button>
+          }
+
+          <a
+            [routerLink]="['/catalog', product.id, 'edit']"
+            class="inline-flex size-11 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            aria-label="Editar"
+            title="Editar"
+          >
+            <lucide-icon [img]="editIcon" [size]="18" aria-hidden="true" />
+          </a>
+
+          <button
+            type="button"
+            class="inline-flex size-11 items-center justify-center rounded-md border border-destructive text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            aria-label="Eliminar"
+            title="Eliminar"
+            (click)="requestDelete(product)"
+          >
+            <lucide-icon [img]="deleteIcon" [size]="18" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      @if (product.images.length > 0) {
+        <app-gallery [images]="product.images" [alt]="product.name" />
+      }
+    </li>
+  </ng-template>
 
   <div class="h-16 sm:hidden" aria-hidden="true"></div>
 </app-page-layout>

@@ -122,6 +122,23 @@ describe('CatalogListView', () => {
     expect(text).toContain('Mate');
   });
 
+  it('renders flat products without category UI when no product has a category', async () => {
+    authenticated = true;
+    catalog.accountGroup.set([
+      buildProduct({ id: 'server-1', name: 'Mate', category: null }),
+      buildProduct({ id: 'server-2', name: 'Termo', category: null }),
+    ]);
+    await createView();
+
+    const text = fixture.nativeElement.textContent;
+    expect(
+      fixture.nativeElement.querySelectorAll('button[id^="catalog-group-header-"]'),
+    ).toHaveLength(0);
+    expect(text).not.toContain('Sin categoria');
+    expect(text).toContain('Mate');
+    expect(text).toContain('Termo');
+  });
+
   it('groups products by category and places uncategorized products under Sin categoria', async () => {
     authenticated = true;
     catalog.localGroup.set([

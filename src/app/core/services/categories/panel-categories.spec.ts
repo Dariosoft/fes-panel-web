@@ -65,8 +65,8 @@ describe('PanelCategories', () => {
   it('saves the category order under the order path with credentials', () => {
     let saved: Category[] | undefined;
     const items = [
-      { id: 'category-2', name: 'Termos', order: 1 },
-      { id: 'category-1', name: 'Mates', order: 2 },
+      { id: 'category-2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: 'category-1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456' },
     ];
 
     panelCategories.saveOrder(items).subscribe((result) => (saved = result));

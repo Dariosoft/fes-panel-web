@@ -28,10 +28,13 @@ import {
 } from 'lucide-angular';
 import { ConfirmDialog } from '../../core/components/confirm-dialog/confirm-dialog';
 import { CATEGORY_NAME_MAX_LENGTH } from '../../core/constants/category-limits';
+import { DEFAULT_SHOP_THEME } from '../../core/constants/shop-theme';
 import { PageLayout } from '../../core/layouts/page-layout/page-layout';
 import { Category, CategoryOrderItem } from '../../core/models/category';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
+import { ShopStore } from '../../core/services/shop/shop-store';
+import { pickReadableText } from '../../core/utils/color-contrast';
 import {
   categoryNamesEqual,
   isBlankCategoryName,
@@ -39,6 +42,10 @@ import {
   normalizeCategoryName,
   sortCategoriesByOrder,
 } from '../../core/utils/category-name';
+
+function normalizeColor(color: string): string {
+  return color.trim().toLowerCase();
+}
 
 function categoryNameValidator(control: AbstractControl<string>): ValidationErrors | null {
   if (isBlankCategoryName(control.value ?? '')) {
@@ -51,6 +58,9 @@ function categoryNameValidator(control: AbstractControl<string>): ValidationErro
 }
 
 const LOCAL_CATEGORY_ID_PREFIX = 'local-';
+const DEFAULT_CATEGORY_BACKGROUND = '#ffffff';
+
+type CategoryColorField = 'backgroundColor' | 'borderColor';
 
 interface CategoryGraphRow {
   index: number;
@@ -75,6 +85,7 @@ interface CategoryGraphRow {
 export class CategoriesView implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly shopStore = inject(ShopStore);
   readonly session = inject(Session);
   readonly store = inject(CategoriesStore);
 
@@ -119,6 +130,9 @@ export class CategoriesView implements OnInit {
 
   readonly savedCategories = computed(() => sortCategoriesByOrder(this.store.orderedCategories()));
   readonly draftCategories = linkedSignal<Category[]>(() => this.savedCategories());
+  readonly defaultBorderColor = computed(
+    () => this.shopStore.shop()?.theme.componentBorder ?? DEFAULT_SHOP_THEME.componentBorder,
+  );
   readonly isDirty = computed(() => {
     const draft = this.draftCategories();
     const saved = this.savedCategories();
@@ -129,7 +143,11 @@ export class CategoriesView implements OnInit {
         return (
           !original ||
           category.id !== original.id ||
-          normalizeCategoryName(category.name) !== normalizeCategoryName(original.name)
+          normalizeCategoryName(category.name) !== normalizeCategoryName(original.name) ||
+          normalizeColor(this.categoryBackground(category)) !==
+            normalizeColor(this.categoryBackground(original)) ||
+          normalizeColor(this.categoryBorder(category)) !==
+            normalizeColor(this.categoryBorder(original))
         );
       })
     );
@@ -178,7 +196,47 @@ export class CategoriesView implements OnInit {
   ngOnInit(): void {
     if (this.session.authenticated()) {
       this.store.load();
+      this.shopStore.load();
     }
+  }
+
+  categoryBackground(category: Category): string {
+    return category.backgroundColor ?? DEFAULT_CATEGORY_BACKGROUND;
+  }
+
+  categoryBorder(category: Category): string {
+    return category.borderColor ?? this.defaultBorderColor();
+  }
+
+  categoryTextColor(category: Category): string {
+    return pickReadableText(this.categoryBackground(category));
+  }
+
+  updateCategoryColor(category: Category, field: CategoryColorField, event: Event): void {
+    const value = (event.target as HTMLInputElement).value.toLowerCase();
+    this.draftCategories.update((categories) =>
+      categories.map((candidate) =>
+        candidate.id === category.id ? { ...candidate, [field]: value } : candidate,
+      ),
+    );
+    this.successNotice.set(null);
+    this.actionError.set(null);
+  }
+
+  restoreCategoryColors(category: Category): void {
+    this.draftCategories.update((categories) =>
+      categories.map((candidate) =>
+        candidate.id === category.id
+          ? {
+              ...candidate,
+              backgroundColor: DEFAULT_CATEGORY_BACKGROUND,
+              borderColor: this.defaultBorderColor(),
+            }
+          : candidate,
+      ),
+    );
+    this.successNotice.set(null);
+    this.actionError.set(null);
   }
 
   focusCreateForm(): void {
@@ -215,6 +273,8 @@ export class CategoriesView implements OnInit {
         id: this.nextLocalCategoryId(),
         name,
         order: categories.length + 1,
+        backgroundColor: DEFAULT_CATEGORY_BACKGROUND,
+        borderColor: this.defaultBorderColor(),
       },
     ]);
     this.successNotice.set('Categoría agregada. Guardá los cambios para confirmarla.');
@@ -344,6 +404,8 @@ export class CategoriesView implements OnInit {
       id: category.id.startsWith(LOCAL_CATEGORY_ID_PREFIX) ? null : category.id,
       name: normalizeCategoryName(category.name),
       order: index + 1,
+      backgroundColor: this.categoryBackground(category),
+      borderColor: this.categoryBorder(category),
     }));
 
     this.store.saveOrder(payload).subscribe({

@@ -112,6 +112,8 @@ export class CategoriesStore {
       id: category.id ?? null,
       name: normalizeCategoryName(category.name),
       order: category.order,
+      backgroundColor: category.backgroundColor,
+      borderColor: category.borderColor,
     }));
     this.savingSignal.set(true);
 

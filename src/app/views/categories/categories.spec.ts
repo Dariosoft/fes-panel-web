@@ -2,9 +2,12 @@ import { Signal, WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { DEFAULT_SHOP_THEME } from '../../core/constants/shop-theme';
 import { Category, CategoryOrderItem } from '../../core/models/category';
+import { Shop } from '../../core/models/shop';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
+import { ShopStore } from '../../core/services/shop/shop-store';
 import { sortCategoriesByOrder } from '../../core/utils/category-name';
 import { CategoriesView } from './categories';
 
@@ -19,6 +22,8 @@ describe('CategoriesView', () => {
   let updatingIdSignal: WritableSignal<string | null>;
   let savingSignal: WritableSignal<boolean>;
   let deletingIdSignal: WritableSignal<string | null>;
+  let shopSignal: WritableSignal<Shop | null>;
+  let shopLoad: ReturnType<typeof vi.fn>;
   let store: {
     sortedCategories: Signal<readonly Category[]>;
     orderedCategories: Signal<readonly Category[]>;
@@ -43,6 +48,10 @@ describe('CategoriesView', () => {
         {
           provide: Session,
           useValue: { authenticated: () => authenticated, enterWithGoogle },
+        },
+        {
+          provide: ShopStore,
+          useValue: { shop: shopSignal.asReadonly(), load: shopLoad },
         },
         { provide: CategoriesStore, useValue: store },
       ],
@@ -148,6 +157,13 @@ describe('CategoriesView', () => {
     updatingIdSignal = signal<string | null>(null);
     savingSignal = signal(false);
     deletingIdSignal = signal<string | null>(null);
+    shopSignal = signal<Shop | null>({
+      name: 'Mi tienda',
+      description: null,
+      theme: DEFAULT_SHOP_THEME,
+      logoUrl: null,
+    });
+    shopLoad = vi.fn();
     store = {
       sortedCategories: computed(() => sortCategoriesByOrder(categoriesSignal())),
       orderedCategories: computed(() => sortCategoriesByOrder(categoriesSignal())),
@@ -180,6 +196,8 @@ describe('CategoriesView', () => {
           id: category.id ?? `saved-${index + 1}`,
           name: category.name,
           order: category.order,
+          backgroundColor: category.backgroundColor,
+          borderColor: category.borderColor,
         }));
         categoriesSignal.set(saved);
         return of(saved);
@@ -277,6 +295,53 @@ describe('CategoriesView', () => {
     });
     expect(fixture.nativeElement.querySelectorAll('[aria-label="Editar categoría"]')).toHaveLength(5);
     expect(fixture.nativeElement.querySelectorAll('[aria-label="Eliminar categoría"]')).toHaveLength(5);
+  });
+
+  it('previews and restores category colors using the shop frame color as default border', async () => {
+    shopSignal.set({
+      name: 'Mi tienda',
+      description: null,
+      theme: { ...DEFAULT_SHOP_THEME, componentBorder: '#123456' },
+      logoUrl: null,
+    });
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
+    await configure();
+
+    expect(shopLoad).toHaveBeenCalled();
+    const node = findNode('Mates') as HTMLElement;
+    const backgroundInput = fixture.nativeElement.querySelector(
+      'input[aria-label="Color fondo de Mates"]',
+    ) as HTMLInputElement;
+    const borderInput = fixture.nativeElement.querySelector(
+      'input[aria-label="Color marco de Mates"]',
+    ) as HTMLInputElement;
+    expect(backgroundInput.value).toBe('#ffffff');
+    expect(borderInput.value).toBe('#123456');
+    expect(node.style.backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(node.style.borderColor).toBe('rgb(18, 52, 86)');
+
+    backgroundInput.value = '#abcdef';
+    backgroundInput.dispatchEvent(new Event('input'));
+    borderInput.value = '#654321';
+    borderInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draftCategories()[0].backgroundColor).toBe('#abcdef');
+    expect(fixture.componentInstance.draftCategories()[0].borderColor).toBe('#654321');
+    expect(node.style.backgroundColor).toBe('rgb(171, 205, 239)');
+    expect(node.style.borderColor).toBe('rgb(101, 67, 33)');
+    expect(findButton('Guardar categorías').disabled).toBe(false);
+
+    findButton('Restaurar colores').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draftCategories()[0].backgroundColor).toBe('#ffffff');
+    expect(fixture.componentInstance.draftCategories()[0].borderColor).toBe('#123456');
+    expect(backgroundInput.value).toBe('#ffffff');
+    expect(borderInput.value).toBe('#123456');
+    expect(node.style.backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(node.style.borderColor).toBe('rgb(18, 52, 86)');
+    expect(findButton('Guardar categorías').disabled).toBe(true);
   });
 
   it('uses three columns on large screens keeping the left-to-right order', async () => {
@@ -450,8 +515,8 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
 
     expect(store.saveOrder).toHaveBeenCalledWith([
-      { id: 'c2', name: 'Termos', order: 1 },
-      { id: 'c1', name: 'Ofertas', order: 2 },
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: 'c1', name: 'Ofertas', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
     ]);
     expect(text()).toContain('Categorías guardadas correctamente.');
     expect(findButton('Guardar categorías').disabled).toBe(true);
@@ -548,8 +613,8 @@ describe('CategoriesView', () => {
     await fixture.whenStable();
 
     expect(store.saveOrder).toHaveBeenCalledWith([
-      { id: null, name: 'Mates', order: 1 },
-      { id: null, name: 'Termos', order: 2 },
+      { id: null, name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: null, name: 'Termos', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
     ]);
   });
 
@@ -608,7 +673,9 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(store.saveOrder).toHaveBeenCalledWith([{ id: 'c2', name: 'Termos', order: 1 }]);
+    expect(store.saveOrder).toHaveBeenCalledWith([
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+    ]);
   });
 
   it('removes a newly created local category without touching the backend', async () => {

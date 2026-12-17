@@ -1,4 +1,4 @@
-import { NgClass } from '@angular/common';
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -59,6 +59,7 @@ interface CatalogProductGroup {
   standalone: true,
   imports: [
     NgClass,
+    NgTemplateOutlet,
     RouterLink,
     LucideAngularModule,
     StatusPill,
@@ -115,6 +116,12 @@ export class CatalogListView implements OnInit {
   readonly collapsedGroupKeys = signal<ReadonlySet<string>>(new Set());
 
   readonly hasLocalProducts = computed(() => this.catalog.localGroup().length > 0);
+
+  readonly showCategoryGroups = computed(
+    () =>
+      this.catalog.localGroup().some((product) => product.category !== null) ||
+      this.catalog.accountGroup().some((product) => product.category !== null),
+  );
 
   readonly groups = computed<CatalogProductGroup[]>(() => {
     const grouped = new Map<string, CatalogProductGroup>();

@@ -90,24 +90,40 @@ describe('CategoriesStore', () => {
 
     store
       .saveOrder([
-        { id: 'c2', name: '  Termos  ', order: 1 },
-        { id: 'c1', name: 'Mates', order: 2 },
+        { id: 'c2', name: '  Termos  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+        { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456' },
       ])
       .subscribe((result) => (saved = result));
     expect(store.saving()).toBe(true);
 
-    store.saveOrder([{ id: 'c1', name: 'Mates', order: 1 }]).subscribe();
+    store
+      .saveOrder([
+        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      ])
+      .subscribe();
 
     const request = httpTesting.expectOne(`${baseUrl}/order`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.withCredentials).toBe(true);
     expect(request.request.body).toEqual([
-      { id: 'c2', name: 'Termos', order: 1 },
-      { id: 'c1', name: 'Mates', order: 2 },
+      {
+        id: 'c2',
+        name: 'Termos',
+        order: 1,
+        backgroundColor: '#ffffff',
+        borderColor: '#d9d3cd',
+      },
+      {
+        id: 'c1',
+        name: 'Mates',
+        order: 2,
+        backgroundColor: '#f8f6f3',
+        borderColor: '#123456',
+      },
     ]);
     const response = [
-      { id: 'c2', name: 'Termos', order: 1 },
-      { id: 'c1', name: 'Mates', order: 2 },
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456' },
     ];
     request.flush(response);
 
@@ -120,12 +136,24 @@ describe('CategoriesStore', () => {
     loadCategories([]);
 
     store
-      .saveOrder([{ id: null, name: '  Nueva  ', order: 1 }])
+      .saveOrder([
+        { id: null, name: '  Nueva  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      ])
       .subscribe();
 
     const request = httpTesting.expectOne(`${baseUrl}/order`);
-    expect(request.request.body).toEqual([{ id: null, name: 'Nueva', order: 1 }]);
-    request.flush([{ id: 'c3', name: 'Nueva', order: 1 }]);
+    expect(request.request.body).toEqual([
+      {
+        id: null,
+        name: 'Nueva',
+        order: 1,
+        backgroundColor: '#ffffff',
+        borderColor: '#d9d3cd',
+      },
+    ]);
+    request.flush([
+      { id: 'c3', name: 'Nueva', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+    ]);
   });
 
   it('propagates order save errors keeping categories unchanged', () => {
@@ -133,7 +161,9 @@ describe('CategoriesStore', () => {
     let failed = false;
 
     store
-      .saveOrder([{ id: 'c1', name: 'Mates', order: 1 }])
+      .saveOrder([
+        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      ])
       .subscribe({ error: () => (failed = true) });
     httpTesting.expectOne(`${baseUrl}/order`).flush('error', {
       status: 500,

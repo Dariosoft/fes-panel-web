@@ -192,12 +192,15 @@
 
       <ng-template #categoryNode let-category>
         <div
-          class="flex min-h-14 min-w-0 flex-col gap-2 rounded-xl border-2 bg-card/90 px-3 py-2 text-center shadow-lg transition-[opacity,box-shadow,border-color] duration-200 ease-out sm:flex-row sm:items-center"
-          [class.border-accent]="isDragOver(category) || isEditing(category)"
-          [class.border-white/20]="!isDragOver(category) && !isEditing(category)"
+          class="flex min-w-0 flex-col gap-2 rounded-xl border-2 px-3 py-2 text-center shadow-lg transition-[opacity,box-shadow,background-color,border-color] duration-200 ease-out"
+          [class.ring-2]="isDragOver(category) || isEditing(category)"
+          [class.ring-accent]="isDragOver(category) || isEditing(category)"
           [class.opacity-50]="isDragging(category)"
           [class.cursor-grabbing]="isDragging(category)"
           [class.cursor-grab]="!isDragging(category) && !isEditing(category)"
+          [style.background-color]="categoryBackground(category)"
+          [style.border-color]="categoryBorder(category)"
+          [style.color]="categoryTextColor(category)"
           [attr.aria-label]="'Categoría ' + category.name"
           [attr.draggable]="isEditing(category) ? null : 'true'"
           (dragstart)="startDrag($event, category)"
@@ -206,88 +209,128 @@
           (drop)="drop($event, category)"
           (dragend)="endDrag()"
         >
-          @if (isEditing(category)) {
-            <form
-              class="flex min-w-0 flex-1 flex-col gap-1"
-              [formGroup]="editForm"
-              (ngSubmit)="submitEdit(category)"
-            >
-              <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center">
-                <input
-                  type="text"
-                  formControlName="name"
-                  [attr.aria-label]="'Nombre de ' + category.name"
-                  class="min-h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-center text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+            @if (isEditing(category)) {
+              <form
+                class="flex min-w-0 flex-1 flex-col gap-1"
+                [formGroup]="editForm"
+                (ngSubmit)="submitEdit(category)"
+              >
+                <div class="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    formControlName="name"
+                    [attr.aria-label]="'Nombre de ' + category.name"
+                    class="min-h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-center text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  />
+                  <div class="flex shrink-0 items-center justify-center gap-1 sm:contents">
+                    <button
+                      type="submit"
+                      class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                      aria-label="Confirmar nombre"
+                      title="Confirmar nombre"
+                    >
+                      <lucide-icon [img]="checkIcon" [size]="16" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                      aria-label="Cancelar edición"
+                      title="Cancelar edición"
+                      (click)="cancelEdit()"
+                    >
+                      <lucide-icon [img]="cancelIcon" [size]="16" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                @if (
+                  editForm.controls.name.touched && editForm.controls.name.errors?.['blank']
+                ) {
+                  <p class="text-xs text-destructive" role="alert">
+                    Ingresá un nombre para la categoría.
+                  </p>
+                }
+                @if (
+                  editForm.controls.name.touched && editForm.controls.name.errors?.['tooLong']
+                ) {
+                  <p class="text-xs text-destructive" role="alert">
+                    El nombre no puede superar los {{ categoryNameMaxLength }} caracteres.
+                  </p>
+                }
+                @if (editError()) {
+                  <p class="text-xs text-destructive" role="alert">{{ editError() }}</p>
+                }
+              </form>
+            } @else {
+              <span
+                class="order-1 min-w-0 break-words text-base font-semibold sm:order-2 sm:flex-1 sm:text-lg"
+              >
+                {{ category.name }}
+              </span>
+              <div class="order-2 flex items-center justify-between gap-2 sm:contents">
+                <lucide-icon
+                  class="shrink-0 opacity-70 sm:order-1"
+                  [img]="dragIcon"
+                  [size]="18"
+                  aria-hidden="true"
                 />
-                <div class="flex shrink-0 items-center justify-center gap-1 sm:contents">
+                <div class="flex shrink-0 items-center gap-1 sm:order-3">
                   <button
-                    type="submit"
-                    class="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-on-accent hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                    aria-label="Confirmar nombre"
-                    title="Confirmar nombre"
+                    type="button"
+                    class="inline-flex size-9 items-center justify-center rounded-md border border-[#475569] bg-[#f8f6f3] text-[#1e293b] hover:bg-white focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                    aria-label="Editar categoría"
+                    title="Editar categoría"
+                    (click)="requestEdit(category)"
                   >
-                    <lucide-icon [img]="checkIcon" [size]="16" aria-hidden="true" />
+                    <lucide-icon [img]="editIcon" [size]="16" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                    aria-label="Cancelar edición"
-                    title="Cancelar edición"
-                    (click)="cancelEdit()"
+                    class="inline-flex size-9 items-center justify-center rounded-md border border-destructive bg-[#f8f6f3] text-destructive hover:bg-white focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                    aria-label="Eliminar categoría"
+                    title="Eliminar categoría"
+                    (click)="requestDelete(category)"
                   >
-                    <lucide-icon [img]="cancelIcon" [size]="16" aria-hidden="true" />
+                    <lucide-icon [img]="deleteIcon" [size]="16" aria-hidden="true" />
                   </button>
                 </div>
               </div>
-              @if (editForm.controls.name.touched && editForm.controls.name.errors?.['blank']) {
-                <p class="text-xs text-destructive" role="alert">
-                  Ingresá un nombre para la categoría.
-                </p>
-              }
-              @if (editForm.controls.name.touched && editForm.controls.name.errors?.['tooLong']) {
-                <p class="text-xs text-destructive" role="alert">
-                  El nombre no puede superar los {{ categoryNameMaxLength }} caracteres.
-                </p>
-              }
-              @if (editError()) {
-                <p class="text-xs text-destructive" role="alert">{{ editError() }}</p>
-              }
-            </form>
-          } @else {
-            <span
-              class="order-1 min-w-0 break-words text-base font-semibold text-foreground sm:order-2 sm:flex-1 sm:text-lg"
-            >
-              {{ category.name }}
-            </span>
-            <div class="order-2 flex items-center justify-between gap-2 sm:contents">
-              <lucide-icon
-                class="shrink-0 text-muted-foreground sm:order-1"
-                [img]="dragIcon"
-                [size]="18"
-                aria-hidden="true"
-              />
-              <div class="flex shrink-0 items-center gap-1 sm:order-3">
-                <button
-                  type="button"
-                  class="inline-flex size-9 items-center justify-center rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                  aria-label="Editar categoría"
-                  title="Editar categoría"
-                  (click)="requestEdit(category)"
-                >
-                  <lucide-icon [img]="editIcon" [size]="16" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex size-9 items-center justify-center rounded-md border border-destructive text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                  aria-label="Eliminar categoría"
-                  title="Eliminar categoría"
-                  (click)="requestDelete(category)"
-                >
-                  <lucide-icon [img]="deleteIcon" [size]="16" aria-hidden="true" />
-                </button>
-              </div>
+            }
+          </div>
+
+          <div class="border-t border-current opacity-20" aria-hidden="true"></div>
+
+          <div class="flex w-full flex-col gap-1.5">
+            <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <label class="inline-flex items-center gap-1 text-[11px] font-medium">
+                <span>Color fondo</span>
+                <input
+                  type="color"
+                  [value]="categoryBackground(category)"
+                  [attr.aria-label]="'Color fondo de ' + category.name"
+                  class="h-6 w-8 cursor-pointer rounded border border-current bg-transparent p-0"
+                  (input)="updateCategoryColor(category, 'backgroundColor', $event)"
+                />
+              </label>
+              <label class="inline-flex items-center gap-1 text-[11px] font-medium">
+                <span>Color marco</span>
+                <input
+                  type="color"
+                  [value]="categoryBorder(category)"
+                  [attr.aria-label]="'Color marco de ' + category.name"
+                  class="h-6 w-8 cursor-pointer rounded border border-current bg-transparent p-0"
+                  (input)="updateCategoryColor(category, 'borderColor', $event)"
+                />
+              </label>
             </div>
-          }
+            <button
+              type="button"
+              class="self-center text-[11px] underline opacity-80 hover:opacity-100 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+              (click)="restoreCategoryColors(category)"
+            >
+              Restaurar colores
+            </button>
+          </div>
         </div>
       </ng-template>
 
