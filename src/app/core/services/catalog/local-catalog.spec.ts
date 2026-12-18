@@ -15,6 +15,7 @@ describe('LocalCatalog', () => {
     currency: 'ARS',
     stock: 3,
     description: null,
+    category: null,
     stage: PRODUCT_STAGE.draft,
     owned: false,
     origin: PRODUCT_ORIGIN.local,

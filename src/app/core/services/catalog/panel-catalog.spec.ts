@@ -64,9 +64,34 @@ describe('PanelCatalog', () => {
     expect(products?.[0].origin).toBe('server');
     expect(products?.[0].stock).toBeUndefined();
     expect(products?.[0].description).toBe('Mate de madera');
+    expect(products?.[0].category).toBeNull();
     expect(products?.[0].images).toEqual([
       { id: 'image-1', url: 'https://api/catalog/images/image-1' },
     ]);
+  });
+
+  it('maps the product category from the API payload', () => {
+    let products: CatalogProduct[] | undefined;
+    panelCatalog.list().subscribe((result) => (products = result));
+
+    const request = httpTesting.expectOne(`${baseUrl}/products`);
+    request.flush([
+      {
+        id: 'product-1',
+        ownerAccountId: 'account-1',
+        name: 'Mate',
+        price: 1500,
+        currency: 'ARS',
+        stock: null,
+        description: null,
+        stage: 'draft',
+        category: { id: 'category-1', name: 'Mates', order: 2 },
+        images: [],
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ]);
+
+    expect(products?.[0].category).toEqual({ id: 'category-1', name: 'Mates', order: 2 });
   });
 
   it('treats products without an owner as unowned', () => {
@@ -129,12 +154,68 @@ describe('PanelCatalog', () => {
     request.flush({});
   });
 
+  it('adds categoryId only when it is defined', () => {
+    panelCatalog.create({ ...editable, categoryId: 'category-1' }).subscribe();
+
+    const request = httpTesting.expectOne(`${baseUrl}/products`);
+    const body = request.request.body as FormData;
+    expect(body.get('categoryId')).toBe('category-1');
+    expect(body.get('categoryName')).toBeNull();
+    request.flush({});
+  });
+
+  it('adds categoryName only when it is defined', () => {
+    panelCatalog.create({ ...editable, categoryName: 'Mates' }).subscribe();
+
+    const request = httpTesting.expectOne(`${baseUrl}/products`);
+    const body = request.request.body as FormData;
+    expect(body.get('categoryId')).toBeNull();
+    expect(body.get('categoryName')).toBe('Mates');
+    request.flush({});
+  });
+
+  it('omits empty category fields from FormData', () => {
+    panelCatalog.create({ ...editable, categoryId: '   ', categoryName: '' }).subscribe();
+
+    const request = httpTesting.expectOne(`${baseUrl}/products`);
+    const body = request.request.body as FormData;
+    expect(body.get('categoryId')).toBeNull();
+    expect(body.get('categoryName')).toBeNull();
+    request.flush({});
+  });
+
+  it('maps the category returned after creating a product', () => {
+    let created: CatalogProduct | undefined;
+    panelCatalog
+      .create({ ...editable, categoryName: 'Nueva' })
+      .subscribe((result) => (created = result));
+
+    const request = httpTesting.expectOne(`${baseUrl}/products`);
+    request.flush({
+      id: 'product-1',
+      ownerAccountId: 'account-1',
+      name: 'Mate',
+      price: 1500,
+      currency: 'ARS',
+      stock: 3,
+      description: null,
+      stage: 'draft',
+      category: { id: 'category-9', name: 'Nueva' },
+      images: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    expect(created?.category).toEqual({ id: 'category-9', name: 'Nueva' });
+  });
+
   it('updates products under the product path with credentials', () => {
-    panelCatalog.update({ ...editable, id: 'product-1' }).subscribe();
+    panelCatalog.update({ ...editable, id: 'product-1', categoryId: 'category-1' }).subscribe();
 
     const request = httpTesting.expectOne(`${baseUrl}/products/product-1`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.withCredentials).toBe(true);
+    const body = request.request.body as FormData;
+    expect(body.get('categoryId')).toBe('category-1');
     request.flush({});
   });
 

@@ -26,6 +26,20 @@ describe('Gallery', () => {
     expect(image().getAttribute('src')).toBe('https://example/b.png');
   });
 
+  it('keeps the image counter on a single line', async () => {
+    fixture.componentRef.setInput('images', [
+      { id: 'a', url: 'https://example/a.png' },
+      { id: 'b', url: 'https://example/b.png' },
+    ]);
+    await fixture.whenStable();
+
+    const counter = Array.from(fixture.nativeElement.querySelectorAll('span')).find(
+      (span) => (span as HTMLElement).textContent?.trim() === '1 / 2',
+    ) as HTMLElement | undefined;
+    expect(counter).toBeDefined();
+    expect(counter?.className).toContain('whitespace-nowrap');
+  });
+
   it('hides the controls with a single image and uses the data url', async () => {
     fixture.componentRef.setInput('images', [{ id: 'a', dataUrl: 'data:image/png;base64,AAA' }]);
     await fixture.whenStable();

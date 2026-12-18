@@ -91,6 +91,17 @@
                 Mi tienda
               </a>
             </li>
+            <li>
+              <a
+                routerLink="/categories"
+                routerLinkActive="bg-accent text-on-accent"
+                class="inline-flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm font-medium text-on-primary transition-colors duration-200 ease-out hover:bg-white/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+                (click)="closeMenu()"
+              >
+                <lucide-icon [img]="categoriesIcon" [size]="18" aria-hidden="true" />
+                Categorías
+              </a>
+            </li>
           }
         </ul>
       </nav>
@@ -170,6 +181,19 @@
                 <span [ngClass]="collapsed() ? 'md:hidden' : ''">Mi tienda</span>
               </a>
             </li>
+            <li>
+              <a
+                routerLink="/categories"
+                routerLinkActive="bg-accent text-on-accent"
+                class="inline-flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm font-medium text-on-primary transition-colors duration-200 ease-out hover:bg-white/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+                [ngClass]="collapsed() ? 'md:justify-center md:px-0' : ''"
+                [attr.aria-label]="collapsed() ? 'Categorías' : null"
+                [title]="collapsed() ? 'Categorías' : ''"
+              >
+                <lucide-icon [img]="categoriesIcon" [size]="18" aria-hidden="true" />
+                <span [ngClass]="collapsed() ? 'md:hidden' : ''">Categorías</span>
+              </a>
+            </li>
           }
         </ul>
       </nav>
@@ -186,7 +210,7 @@
     />
   </aside>
 
-  <main class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-4 pt-4 md:px-6 md:pt-6">
+  <main class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden px-4 pt-4 md:px-6 md:pt-6">
     <router-outlet />
   </main>
 </div>

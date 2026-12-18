@@ -18,6 +18,7 @@ export class LocalCatalog {
       return (products as CatalogProduct[]).map((product) => ({
         ...product,
         description: product.description ?? null,
+        category: product.category ?? null,
       }));
     } catch {
       sessionStorage.removeItem(CATALOG_STORAGE_KEYS.localProducts);

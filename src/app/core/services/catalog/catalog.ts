@@ -296,6 +296,7 @@ export class Catalog {
       currency: product.currency,
       stock: product.stock,
       description: product.description,
+      category: null,
       stage: PRODUCT_STAGE.draft,
       owned: false,
       origin: PRODUCT_ORIGIN.local,

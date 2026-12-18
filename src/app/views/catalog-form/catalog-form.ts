@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -12,14 +13,25 @@ import {
   MAX_IMAGE_BYTES,
 } from '../../core/constants/product-limits';
 import { Currency, EditableProduct } from '../../core/models/catalog-product';
+import { Category } from '../../core/models/category';
 import { ImageItem } from '../../core/models/image-item';
 import { Catalog } from '../../core/services/catalog/catalog';
+import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
+import { CategorySelector } from './components/category-selector/category-selector';
 
 @Component({
   selector: 'app-catalog-form-view',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ImageSelector, Select, PageLayout],
+  imports: [
+    NgClass,
+    ReactiveFormsModule,
+    RouterLink,
+    ImageSelector,
+    Select,
+    PageLayout,
+    CategorySelector,
+  ],
   templateUrl: './catalog-form.html',
   host: { class: 'flex min-h-0 flex-1 flex-col' },
 })
@@ -29,6 +41,7 @@ export class CatalogFormView implements OnInit {
   private readonly router = inject(Router);
   private readonly catalog = inject(Catalog);
   private readonly session = inject(Session);
+  readonly categoriesStore = inject(CategoriesStore);
 
   readonly authenticated = this.session.authenticated;
   readonly saving = signal(false);
@@ -36,6 +49,11 @@ export class CatalogFormView implements OnInit {
   readonly saveError = signal<string | null>(null);
   readonly images = signal<ImageItem[]>([]);
   readonly localProduct = signal(false);
+  readonly selectedCategory = signal<Category | null>(null);
+  readonly categoryQuery = signal('');
+  readonly selectorVisible = computed(
+    () => this.authenticated() && !this.localProduct(),
+  );
   readonly maxImages = computed(() =>
     this.authenticated() && !this.localProduct() ? MAX_IMAGES : MAX_IMAGES_WITHOUT_SESSION,
   );
@@ -78,6 +96,7 @@ export class CatalogFormView implements OnInit {
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
+      this.loadCategoriesIfVisible();
       return;
     }
 
@@ -91,6 +110,10 @@ export class CatalogFormView implements OnInit {
         this.productId = product.id;
         this.localProduct.set(product.origin === PRODUCT_ORIGIN.local || !product.owned);
         this.images.set(product.images);
+        if (product.category && this.selectorVisible()) {
+          this.selectedCategory.set(product.category);
+          this.categoryQuery.set(product.category.name);
+        }
         this.form.patchValue({
           name: product.name,
           price: product.price,
@@ -98,9 +121,38 @@ export class CatalogFormView implements OnInit {
           stock: product.stock ?? null,
           description: product.description ?? '',
         });
+        this.loadCategoriesIfVisible();
       },
       error: () => this.loadError.set('No se pudo cargar el producto.'),
     });
+  }
+
+  onCategoryQueryChange(value: string): void {
+    this.categoryQuery.set(value);
+    const selected = this.selectedCategory();
+    if (selected && value !== selected.name) {
+      this.selectedCategory.set(null);
+    }
+  }
+
+  onCategorySelected(category: Category): void {
+    this.selectedCategory.set(category);
+    this.categoryQuery.set(category.name);
+  }
+
+  onCategorySelectionCleared(): void {
+    this.selectedCategory.set(null);
+    this.categoryQuery.set('');
+  }
+
+  retryCategories(): void {
+    this.categoriesStore.retry();
+  }
+
+  private loadCategoriesIfVisible(): void {
+    if (this.selectorVisible()) {
+      this.categoriesStore.load();
+    }
   }
 
   submit(): void {
@@ -121,11 +173,28 @@ export class CatalogFormView implements OnInit {
       images: this.images(),
     };
 
+    if (this.selectorVisible()) {
+      const selected = this.selectedCategory();
+      if (selected) {
+        product.categoryId = selected.id;
+      } else {
+        const categoryName = this.categoryQuery().trim();
+        if (categoryName.length > 0) {
+          product.categoryName = categoryName;
+        }
+      }
+    }
+
     this.saving.set(true);
     this.saveError.set(null);
     this.catalog.save(product).subscribe({
-      next: () => {
+      next: (saved) => {
         this.saving.set(false);
+        if (saved.category) {
+          this.categoriesStore.upsert(saved.category);
+          this.selectedCategory.set(saved.category);
+          this.categoryQuery.set(saved.category.name);
+        }
         void this.router.navigate(['/catalog'], { queryParams: { guardado: 'producto' } });
       },
       error: () => {

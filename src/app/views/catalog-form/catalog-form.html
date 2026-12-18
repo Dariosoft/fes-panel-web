@@ -76,19 +76,39 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-2">
-        <label for="product-stock" class="text-sm font-medium text-foreground">
-          Stock <span class="text-muted-foreground">(opcional)</span>
-        </label>
-        <input
-          id="product-stock"
-          type="number"
-          min="0"
-          formControlName="stock"
-          class="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-        />
-        @if (form.controls.stock.touched && form.controls.stock.invalid) {
-          <p class="text-xs text-destructive" role="alert">El stock no puede ser negativo.</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div
+          class="flex flex-col gap-2"
+          [ngClass]="{ 'sm:col-span-2': !selectorVisible() }"
+        >
+          <label for="product-stock" class="text-sm font-medium text-foreground">
+            Stock <span class="text-muted-foreground">(opcional)</span>
+          </label>
+          <input
+            id="product-stock"
+            type="number"
+            min="0"
+            formControlName="stock"
+            class="min-h-11 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          />
+          @if (form.controls.stock.touched && form.controls.stock.invalid) {
+            <p class="text-xs text-destructive" role="alert">El stock no puede ser negativo.</p>
+          }
+        </div>
+
+        @if (selectorVisible()) {
+          <app-category-selector
+            [categories]="categoriesStore.sortedCategories()"
+            [query]="categoryQuery()"
+            [selectedCategory]="selectedCategory()"
+            [loading]="categoriesStore.loading()"
+            [error]="categoriesStore.loadError()"
+            [disabled]="saving()"
+            (queryChange)="onCategoryQueryChange($event)"
+            (categorySelected)="onCategorySelected($event)"
+            (selectionCleared)="onCategorySelectionCleared()"
+            (retry)="retryCategories()"
+          />
         }
       </div>
 

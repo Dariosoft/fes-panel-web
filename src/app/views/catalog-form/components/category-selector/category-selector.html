@@ -1,0 +1,92 @@
+<div class="flex flex-col gap-2">
+  <label [for]="inputId" class="text-sm font-medium text-foreground">
+    Categoría <span class="text-muted-foreground">(opcional)</span>
+  </label>
+
+  <div class="relative">
+    <div
+      class="flex items-center gap-2 rounded-md border border-border bg-background px-3 focus-within:inset-ring-2 focus-within:inset-ring-ring"
+    >
+      <input
+        #comboboxInput
+        [id]="inputId"
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        [attr.aria-expanded]="isExpanded()"
+        [attr.aria-controls]="listboxId"
+        [attr.aria-activedescendant]="activeOptionId()"
+        [value]="draftQuery()"
+        [disabled]="disabled()"
+        placeholder="Elegí o escribí una categoría"
+        class="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-foreground focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+        (focus)="onFocus()"
+        (input)="onInput($event)"
+        (keydown)="onKeydown($event)"
+      />
+      @if (canClear()) {
+        <button
+          type="button"
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          aria-label="Limpiar categoría"
+          title="Limpiar categoría"
+          [disabled]="disabled()"
+          (click)="clear()"
+        >
+          <lucide-icon [img]="clearIcon" [size]="18" aria-hidden="true" />
+        </button>
+      }
+    </div>
+
+    @if (isExpanded()) {
+      <div
+        [id]="listboxId"
+        role="listbox"
+        aria-label="Sugerencias de categoría"
+        class="absolute z-20 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-border bg-card py-1 shadow-lg"
+      >
+        @for (category of suggestions(); track category.id; let index = $index) {
+          <button
+            type="button"
+            role="option"
+            tabindex="-1"
+            [id]="optionId(category.id)"
+            [attr.aria-selected]="isSelected(category)"
+            class="flex min-h-11 w-full cursor-pointer items-center px-3 text-left text-sm text-foreground transition-colors duration-150 ease-out hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+            [class.bg-accent]="index === activeIndex()"
+            [class.text-on-accent]="index === activeIndex()"
+            (mousedown)="$event.preventDefault()"
+            (click)="selectCategory(category)"
+          >
+            {{ category.name }}
+          </button>
+        }
+        @if (suggestions().length === 0) {
+          <p class="px-3 py-2 text-sm text-muted-foreground">
+            No hay coincidencias. Podés usar este nombre como categoría nueva.
+          </p>
+        }
+      </div>
+    }
+  </div>
+
+  @if (loading()) {
+    <p class="text-xs text-muted-foreground" role="status" aria-busy="true">
+      Cargando categorías…
+    </p>
+  }
+
+  @if (error()) {
+    <div class="flex flex-wrap items-center gap-2" role="alert">
+      <p class="text-xs text-destructive">{{ error() }}</p>
+      <button
+        type="button"
+        class="inline-flex min-h-9 items-center justify-center rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+        [disabled]="disabled()"
+        (click)="requestRetry()"
+      >
+        Reintentar
+      </button>
+    </div>
+  }
+</div>
