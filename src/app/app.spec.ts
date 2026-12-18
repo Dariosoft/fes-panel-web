@@ -19,7 +19,6 @@ describe('App routes', () => {
           useValue: {
             authenticated: () => authenticated,
             profile: () => null,
-            notice: () => null,
             enterWithGoogle: () => undefined,
             logout: () => undefined,
           },

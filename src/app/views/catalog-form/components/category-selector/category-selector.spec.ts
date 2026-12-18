@@ -207,7 +207,7 @@ describe('CategorySelector', () => {
     expect(listbox()).toBeNull();
   });
 
-  it('shows an error in Spanish and emits retry', () => {
+  it('shows retry when there is an error and emits retry', () => {
     configure();
     let retried = 0;
     fixture.componentInstance.retry.subscribe(() => (retried += 1));
@@ -215,13 +215,12 @@ describe('CategorySelector', () => {
     fixture.detectChanges();
     focus();
 
-    const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
-    expect(alert.textContent).toContain('No pudimos cargar tus categorías.');
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
     expect(listbox()).toBeNull();
 
-    const retryButton = Array.from(alert.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === 'Reintentar',
-    ) as HTMLButtonElement;
+    const retryButton = (
+      Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]
+    ).find((button) => button.textContent?.trim() === 'Reintentar') as HTMLButtonElement;
     retryButton.click();
 
     expect(retried).toBe(1);

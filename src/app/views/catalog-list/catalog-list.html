@@ -92,25 +92,6 @@
     />
   </div>
 
-  @if (savedNotice()) {
-    <p
-      class="rounded-md border border-accent bg-card px-3 py-2 text-sm text-foreground"
-      role="status"
-    >
-      Producto guardado.
-    </p>
-  }
-
-  @if (hasLocalProducts()) {
-    <p
-      class="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground"
-      role="status"
-    >
-      Tenés productos guardados solo en este navegador. Si cerrás la página se pueden perder:
-      guardalos o publicalos para conservarlos.
-    </p>
-  }
-
   <span id="publish-hint" class="sr-only">Iniciá sesión para publicar.</span>
   <span id="publish-catalog-hint" class="sr-only">
     Iniciá sesión y creá borradores para publicar el catálogo.
@@ -120,19 +101,7 @@
     <p class="text-sm text-muted-foreground" role="status">Cargando productos…</p>
   }
 
-  @if (error()) {
-    <p class="rounded-md border border-destructive bg-card px-3 py-2 text-sm text-foreground" role="alert">
-      {{ error() }}
-    </p>
-  }
-
-  @if (actionError()) {
-    <p class="rounded-md border border-destructive bg-card px-3 py-2 text-sm text-foreground" role="alert">
-      {{ actionError() }}
-    </p>
-  }
-
-  @if (!loading() && groups().length === 0) {
+  @if (!loading() && error() === null && groups().length === 0) {
     <div class="rounded-md border border-dashed border-border p-5 text-center">
       @if (filter()) {
         <p class="text-sm text-muted-foreground">No hay productos que coincidan con la búsqueda.</p>

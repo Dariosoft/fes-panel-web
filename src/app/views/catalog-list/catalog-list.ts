@@ -34,6 +34,7 @@ import { PRODUCT_STAGE } from '../../core/constants/product-stage';
 import { CatalogProduct } from '../../core/models/catalog-product';
 import { Catalog } from '../../core/services/catalog/catalog';
 import { Session } from '../../core/services/session/session';
+import { ToastService } from '../../core/services/toast/toast.service';
 import {
   buildCatalogQueryParams,
   readCatalogSearch,
@@ -58,6 +59,9 @@ const ACTION_LABELS: Record<CatalogActionKind, string> = {
 
 const UNCATEGORIZED_GROUP_KEY = 'uncategorized';
 const UNCATEGORIZED_HEADING = 'Sin categoria';
+const SAVED_PRODUCT_NOTICE = 'Producto guardado.';
+const LOCAL_PRODUCTS_NOTICE =
+  'Tenés productos guardados solo en este navegador. Si cerrás la página se pueden perder: guardalos o publicalos para conservarlos.';
 
 interface CatalogProductGroup {
   key: string;
@@ -94,6 +98,7 @@ export class CatalogListView implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   readonly authenticated = this.session.authenticated;
   readonly loading = this.catalog.loading;
@@ -136,11 +141,16 @@ export class CatalogListView implements OnInit {
   ]);
 
   readonly pendingAction = signal<CatalogAction | null>(null);
-  readonly actionError = signal<string | null>(null);
-  readonly savedNotice = signal(false);
   readonly collapsedGroupKeys = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
+    effect(() => {
+      const error = this.catalog.error();
+      if (error) {
+        this.toast.error(error);
+      }
+    });
+
     effect(() => {
       if (!this.authenticated() || this.loading() || this.error() !== null) {
         return;
@@ -241,6 +251,9 @@ export class CatalogListView implements OnInit {
       page: initialSearch.page,
       size: initialSearch.size,
     });
+    if (this.hasLocalProducts()) {
+      this.toast.info(LOCAL_PRODUCTS_NOTICE);
+    }
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
@@ -286,7 +299,7 @@ export class CatalogListView implements OnInit {
       return;
     }
 
-    this.savedNotice.set(true);
+    this.toast.success(SAVED_PRODUCT_NOTICE);
     void this.router.navigate([], {
       queryParams: { guardado: null },
       queryParamsHandling: 'merge',
@@ -379,32 +392,31 @@ export class CatalogListView implements OnInit {
     }
 
     this.pendingAction.set(null);
-    this.actionError.set(null);
 
     if (action.kind === 'publish' && action.product) {
       this.catalog.publish(action.product).subscribe({
-        error: () => this.actionError.set('No se pudo publicar el producto.'),
+        error: () => this.toast.error('No se pudo publicar el producto.'),
       });
       return;
     }
 
     if (action.kind === 'unpublish' && action.product) {
       this.catalog.unpublish(action.product).subscribe({
-        error: () => this.actionError.set('No se pudo despublicar el producto.'),
+        error: () => this.toast.error('No se pudo despublicar el producto.'),
       });
       return;
     }
 
     if (action.kind === 'delete' && action.product) {
       this.catalog.remove(action.product).subscribe({
-        error: () => this.actionError.set('No se pudo eliminar el producto.'),
+        error: () => this.toast.error('No se pudo eliminar el producto.'),
       });
       return;
     }
 
     if (action.kind === 'publishCatalog') {
       this.catalog.publishCatalog().subscribe({
-        error: () => this.actionError.set('No se pudo publicar el catálogo.'),
+        error: () => this.toast.error('No se pudo publicar el catálogo.'),
       });
     }
   }

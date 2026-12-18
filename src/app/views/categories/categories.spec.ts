@@ -8,6 +8,7 @@ import { Shop } from '../../core/models/shop';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
 import { ShopStore } from '../../core/services/shop/shop-store';
+import { ToastService } from '../../core/services/toast/toast.service';
 import { sortByOrder } from '../../core/utils/string-names';
 import { CategoriesView } from './categories';
 
@@ -21,6 +22,11 @@ describe('CategoriesView', () => {
   let savingSignal: WritableSignal<boolean>;
   let shopSignal: WritableSignal<Shop | null>;
   let shopLoad: ReturnType<typeof vi.fn>;
+  let toastService: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+  };
   let store: {
     sortedCategories: Signal<readonly Category[]>;
     orderedCategories: Signal<readonly Category[]>;
@@ -45,6 +51,7 @@ describe('CategoriesView', () => {
           useValue: { shop: shopSignal.asReadonly(), load: shopLoad },
         },
         { provide: CategoriesStore, useValue: store },
+        { provide: ToastService, useValue: toastService },
       ],
     });
     fixture = TestBed.createComponent(CategoriesView);
@@ -165,6 +172,7 @@ describe('CategoriesView', () => {
       logoUrl: null,
     });
     shopLoad = vi.fn();
+    toastService = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     store = {
       sortedCategories: computed(() => sortByOrder(categoriesSignal())),
       orderedCategories: computed(() => sortByOrder(categoriesSignal())),
@@ -212,12 +220,14 @@ describe('CategoriesView', () => {
     expect(status.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('shows a load error and retries on demand', async () => {
+  it('shows a load error as a toast and retries on demand', async () => {
     loadErrorSignal.set('No pudimos cargar tus categorías. Intentá de nuevo.');
     await configure();
 
-    const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
-    expect(alert.textContent).toContain('No pudimos cargar tus categorías.');
+    expect(toastService.error).toHaveBeenCalledWith(
+      'No pudimos cargar tus categorías. Intentá de nuevo.',
+    );
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeNull();
     findButton('Reintentar').click();
     expect(store.retry).toHaveBeenCalled();
   });
@@ -655,7 +665,7 @@ describe('CategoriesView', () => {
       { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
       { id: 'c1', name: 'Ofertas', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
-    expect(text()).toContain('Categorías guardadas correctamente.');
+    expect(toastService.success).toHaveBeenCalledWith('Categorías guardadas correctamente.');
     expect(findButton('Guardar categorías').disabled).toBe(true);
   });
 
@@ -671,7 +681,7 @@ describe('CategoriesView', () => {
     findButton('Guardar categorías').click();
     fixture.detectChanges();
 
-    expect(text()).toContain('No pudimos guardar las categorías. Intentá de nuevo.');
+    expect(toastService.error).toHaveBeenCalledWith('No pudimos guardar las categorías. Intentá de nuevo.');
     expect(findNode('Zapatos')).toBeDefined();
     expect(findButton('Guardar categorías').disabled).toBe(false);
   });
@@ -720,7 +730,7 @@ describe('CategoriesView', () => {
     await submitCreate('  Mates  ');
 
     expect(fixture.componentInstance.createForm.controls.name.value).toBe('');
-    expect(text()).toContain('Categoría agregada. Guardá los cambios para confirmarla.');
+    expect(toastService.success).toHaveBeenCalledWith('Categoría agregada. Guardá los cambios para confirmarla.');
     expect(findNode('Mates')).toBeDefined();
     expect(findButton('Guardar categorías').disabled).toBe(false);
   });
@@ -731,7 +741,7 @@ describe('CategoriesView', () => {
 
     await submitCreate('MATES');
 
-    expect(text()).toContain('Esa categoría ya existía');
+    expect(toastService.info).toHaveBeenCalledWith('Esa categoría ya existía y se muestra en el grafo.');
     expect(nodeElements()).toHaveLength(1);
   });
 
@@ -795,7 +805,7 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
 
     expect(findNode('Mates')).toBeUndefined();
-    expect(text()).toContain('Categoría eliminada. Guardá los cambios para confirmarla.');
+    expect(toastService.success).toHaveBeenCalledWith('Categoría eliminada. Guardá los cambios para confirmarla.');
     expect(findButton('Guardar categorías').disabled).toBe(false);
 
     findButton('Guardar categorías').click();

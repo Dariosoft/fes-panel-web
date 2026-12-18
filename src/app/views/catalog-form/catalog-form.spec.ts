@@ -9,6 +9,7 @@ import { Category } from '../../core/models/category';
 import { Catalog } from '../../core/services/catalog/catalog';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
+import { ToastService } from '../../core/services/toast/toast.service';
 import { CatalogFormView } from './catalog-form';
 
 describe('CatalogFormView', () => {
@@ -18,6 +19,11 @@ describe('CatalogFormView', () => {
     save: ReturnType<typeof vi.fn>;
   };
   let navigate: ReturnType<typeof vi.fn>;
+  let toastService: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+  };
   let categoriesStore: {
     sortedCategories: WritableSignal<readonly Category[]>;
     loading: WritableSignal<boolean>;
@@ -53,6 +59,7 @@ describe('CatalogFormView', () => {
         { provide: Session, useValue: { authenticated: () => authenticated } },
         { provide: Catalog, useValue: catalog },
         { provide: CategoriesStore, useValue: categoriesStore },
+        { provide: ToastService, useValue: toastService },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -61,6 +68,7 @@ describe('CatalogFormView', () => {
   };
 
   beforeEach(() => {
+    toastService = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     catalog = {
       getProduct: vi.fn(() => of(undefined)),
       save: vi.fn(() => of(buildProduct({}))),
@@ -165,10 +173,13 @@ describe('CatalogFormView', () => {
     expect(fixture.componentInstance.maxImages()).toBe(10);
   });
 
-  it('shows an error when the product to edit does not exist', async () => {
+  it('shows an error toast when the product to edit does not exist', async () => {
     await configure('missing');
 
-    expect(fixture.nativeElement.textContent).toContain('No encontramos el producto');
+    expect(toastService.error).toHaveBeenCalledWith(
+      'No encontramos el producto que querés editar.',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('No encontramos el producto');
   });
 
   it('prefills the product description when editing', async () => {
@@ -254,7 +265,9 @@ describe('CatalogFormView', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.form.value.description).toBe('Mate de madera');
-    expect(fixture.nativeElement.textContent).toContain('No se pudo guardar el producto.');
+    expect(toastService.error).toHaveBeenCalledWith(
+      'No se pudo guardar el producto. Intentá nuevamente.',
+    );
   });
 
   it('hides the category selector and skips category loading without a session', async () => {
@@ -306,6 +319,9 @@ describe('CatalogFormView', () => {
     categoriesStore.loadError.set('No pudimos cargar tus categorías. Intentá de nuevo.');
     fixture.detectChanges();
 
+    expect(toastService.error).toHaveBeenCalledWith(
+      'No pudimos cargar tus categorías. Intentá de nuevo.',
+    );
     const retryButton = (
       Array.from(
         fixture.nativeElement.querySelectorAll('app-category-selector button'),

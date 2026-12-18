@@ -6,6 +6,7 @@ import {
   HostListener,
   OnInit,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -35,6 +36,7 @@ import { Category, CategoryOrderItem } from '../../core/models/category';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
 import { ShopStore } from '../../core/services/shop/shop-store';
+import { ToastService } from '../../core/services/toast/toast.service';
 import { pickReadableText } from '../../core/utils/color-contrast';
 import {
   namesEqual,
@@ -91,6 +93,7 @@ export class CategoriesView implements OnInit {
   private readonly shopStore = inject(ShopStore);
   readonly session = inject(Session);
   readonly store = inject(CategoriesStore);
+  private readonly toast = inject(ToastService);
 
   readonly authenticated = this.session.authenticated;
   readonly editIcon = Pencil;
@@ -100,8 +103,6 @@ export class CategoriesView implements OnInit {
   readonly checkIcon = Check;
   readonly cancelIcon = X;
   readonly arrowRightIcon = ArrowRight;
-  readonly successNotice = signal<string | null>(null);
-  readonly actionError = signal<string | null>(null);
   readonly editingId = signal<string | null>(null);
   readonly pendingDelete = signal<Category | null>(null);
   readonly draggedId = signal<string | null>(null);
@@ -177,6 +178,13 @@ export class CategoriesView implements OnInit {
   });
 
   constructor() {
+    effect(() => {
+      const loadError = this.store.loadError();
+      if (loadError) {
+        this.toast.error(loadError);
+      }
+    });
+
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
       const largeQuery = window.matchMedia('(min-width: 1024px)');
       const extraLargeQuery = window.matchMedia('(min-width: 1280px)');
@@ -247,8 +255,6 @@ export class CategoriesView implements OnInit {
         candidate.id === category.id ? { ...candidate, [field]: value } : candidate,
       ),
     );
-    this.successNotice.set(null);
-    this.actionError.set(null);
   }
 
   updateCategoryColorEnabled(
@@ -263,8 +269,6 @@ export class CategoriesView implements OnInit {
         candidate.id === category.id ? { ...candidate, [enabledField]: enabled } : candidate,
       ),
     );
-    this.successNotice.set(null);
-    this.actionError.set(null);
   }
 
   restoreCategoryColors(category: Category): void {
@@ -281,8 +285,6 @@ export class CategoriesView implements OnInit {
           : candidate,
       ),
     );
-    this.successNotice.set(null);
-    this.actionError.set(null);
   }
 
   focusCreateForm(): void {
@@ -294,8 +296,6 @@ export class CategoriesView implements OnInit {
   }
 
   submitCreate(): void {
-    this.successNotice.set(null);
-    this.actionError.set(null);
 
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
@@ -309,7 +309,7 @@ export class CategoriesView implements OnInit {
     this.createForm.reset({ name: '' });
 
     if (existing) {
-      this.successNotice.set('Esa categoría ya existía y se muestra en el grafo.');
+      this.toast.info('Esa categoría ya existía y se muestra en el grafo.');
       return;
     }
 
@@ -325,11 +325,10 @@ export class CategoriesView implements OnInit {
         borderColorEnabled: true,
       },
     ]);
-    this.successNotice.set('Categoría agregada. Guardá los cambios para confirmarla.');
+    this.toast.success('Categoría agregada. Guardá los cambios para confirmarla.');
   }
 
   requestEdit(category: Category): void {
-    this.successNotice.set(null);
     this.editError.set(null);
     this.editingId.set(category.id);
     this.editForm.reset({ name: category.name });
@@ -342,7 +341,6 @@ export class CategoriesView implements OnInit {
   }
 
   submitEdit(category: Category): void {
-    this.successNotice.set(null);
     this.editError.set(null);
 
     if (this.editForm.invalid) {
@@ -397,7 +395,6 @@ export class CategoriesView implements OnInit {
     this.dragOffset.set({ x: 0, y: 0 });
     this.draggedId.set(category.id);
     this.dragOverId.set(null);
-    this.successNotice.set(null);
   }
 
   @HostListener('document:pointermove', ['$event'])
@@ -469,16 +466,12 @@ export class CategoriesView implements OnInit {
       next.splice(to, 0, moved);
       return next.map((category, index) => ({ ...category, order: index + 1 }));
     });
-    this.successNotice.set(null);
-    this.actionError.set(null);
   }
 
   persist(): void {
     if (!this.isDirty() || this.store.saving()) {
       return;
     }
-    this.successNotice.set(null);
-    this.actionError.set(null);
     const payload: CategoryOrderItem[] = this.draftCategories().map((category, index) => ({
       id: category.id.startsWith(LOCAL_CATEGORY_ID_PREFIX) ? null : category.id,
       name: normalizeName(category.name),
@@ -492,10 +485,10 @@ export class CategoriesView implements OnInit {
     this.store.persist(payload).subscribe({
       next: () => {
         this.cancelEdit();
-        this.successNotice.set('Categorías guardadas correctamente.');
+        this.toast.success('Categorías guardadas correctamente.');
       },
       error: () => {
-        this.actionError.set('No pudimos guardar las categorías. Intentá de nuevo.');
+        this.toast.error('No pudimos guardar las categorías. Intentá de nuevo.');
       },
     });
   }
@@ -515,8 +508,6 @@ export class CategoriesView implements OnInit {
     }
 
     this.pendingDelete.set(null);
-    this.successNotice.set(null);
-    this.actionError.set(null);
     this.draftCategories.update((categories) =>
       categories
         .filter((candidate) => candidate.id !== category.id)
@@ -525,7 +516,7 @@ export class CategoriesView implements OnInit {
     if (this.editingId() === category.id) {
       this.cancelEdit();
     }
-    this.successNotice.set('Categoría eliminada. Guardá los cambios para confirmarla.');
+    this.toast.success('Categoría eliminada. Guardá los cambios para confirmarla.');
   }
 
   private nextLocalCategoryId(): string {

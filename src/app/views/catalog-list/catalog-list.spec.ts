@@ -13,6 +13,7 @@ import { PRODUCT_STAGE } from '../../core/constants/product-stage';
 import { CatalogProduct } from '../../core/models/catalog-product';
 import { Catalog } from '../../core/services/catalog/catalog';
 import { Session } from '../../core/services/session/session';
+import { ToastService } from '../../core/services/toast/toast.service';
 import { CatalogListView } from './catalog-list';
 
 describe('CatalogListView', () => {
@@ -23,6 +24,11 @@ describe('CatalogListView', () => {
     queryParamMap: Observable<ParamMap>;
   };
   let queryParamMap: BehaviorSubject<ParamMap>;
+  let toastService: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+  };
 
   const buildProduct = (overrides: Partial<CatalogProduct>): CatalogProduct => ({
     id: 'product-1',
@@ -98,6 +104,7 @@ describe('CatalogListView', () => {
     catalog.unpublish.mockClear();
     catalog.remove.mockClear();
     catalog.publishCatalog.mockClear();
+    toastService = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
@@ -105,6 +112,7 @@ describe('CatalogListView', () => {
         { provide: ActivatedRoute, useValue: activatedRoute },
         { provide: Session, useValue: { authenticated: () => authenticated } },
         { provide: Catalog, useValue: catalog },
+        { provide: ToastService, useValue: toastService },
       ],
     });
   });
@@ -256,20 +264,35 @@ describe('CatalogListView', () => {
     expect(headers[0].getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('warns that local products can be lost when closing the page', async () => {
+  it('warns with an info toast that local products can be lost when closing the page', async () => {
     catalog.localGroup.set([
       buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false }),
     ]);
     await createView();
 
-    expect(fixture.nativeElement.textContent).toContain('pueden perder');
+    expect(toastService.info).toHaveBeenCalledWith(
+      'Tenés productos guardados solo en este navegador. Si cerrás la página se pueden perder: guardalos o publicalos para conservarlos.',
+    );
   });
 
   it('does not warn when there are no local products', async () => {
     catalog.accountGroup.set([buildProduct({ id: 'server-1' })]);
     await createView();
 
-    expect(fixture.nativeElement.textContent).not.toContain('pueden perder');
+    expect(toastService.info).not.toHaveBeenCalled();
+  });
+
+  it('shows a catalog load error as a toast', async () => {
+    authenticated = true;
+    catalog.error.set('No se pudieron cargar los productos de tu cuenta.');
+    await createView();
+
+    expect(toastService.error).toHaveBeenCalledWith(
+      'No se pudieron cargar los productos de tu cuenta.',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'No se pudieron cargar los productos de tu cuenta.',
+    );
   });
 
   it('applies the configured filters only through the button', async () => {
@@ -514,7 +537,7 @@ describe('CatalogListView', () => {
     (dialogButtons[dialogButtons.length - 1] as HTMLButtonElement).click();
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('No se pudo publicar el producto.');
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo publicar el producto.');
   });
 
   it('ignores a confirmation without a pending action', async () => {
@@ -546,7 +569,7 @@ describe('CatalogListView', () => {
     expect(catalog.publish).toHaveBeenCalled();
   });
 
-  it('shows a success notice for a saved product and clears the query parameter', async () => {
+  it('shows a success toast for a saved product and clears the query parameter', async () => {
     activatedRoute.snapshot = {
       queryParamMap: convertToParamMap({ guardado: 'producto' }),
     };
@@ -554,7 +577,7 @@ describe('CatalogListView', () => {
 
     await createView();
 
-    expect(fixture.nativeElement.textContent).toContain('Producto guardado.');
+    expect(toastService.success).toHaveBeenCalledWith('Producto guardado.');
     expect(navigate).toHaveBeenCalledWith([], {
       queryParams: { guardado: null },
       queryParamsHandling: 'merge',

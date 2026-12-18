@@ -39,6 +39,7 @@ describe('ShopView', () => {
   let toastService: {
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
   };
 
   const shop: Shop = {
@@ -106,7 +107,7 @@ describe('ShopView', () => {
     };
     authenticated = true;
     enterWithGoogle = vi.fn();
-    toastService = { success: vi.fn(), error: vi.fn() };
+    toastService = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   });
 
   it('asks to sign in and skips loading without a session', async () => {
@@ -550,11 +551,12 @@ describe('ShopView', () => {
     expect(toastService.error).toHaveBeenCalledWith(SHOP_SAVE_ERROR_MESSAGE);
   });
 
-  it('shows the load error and retries', async () => {
+  it('shows the load error as a toast and retries', async () => {
     loadErrorSignal.set(SHOP_LOAD_ERROR_MESSAGE);
     await configure();
 
-    expect(text()).toContain(SHOP_LOAD_ERROR_MESSAGE);
+    expect(toastService.error).toHaveBeenCalledWith(SHOP_LOAD_ERROR_MESSAGE);
+    expect(text()).not.toContain(SHOP_LOAD_ERROR_MESSAGE);
     findButton('Reintentar').click();
 
     expect(store.retry).toHaveBeenCalled();

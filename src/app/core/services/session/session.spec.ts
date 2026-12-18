@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { ExternalNavigation } from '../navigation/external-navigation';
+import { ToastService } from '../toast/toast.service';
 import { Session } from './session';
 
 describe('Session', () => {
@@ -15,6 +16,11 @@ describe('Session', () => {
     parseUrl: ReturnType<typeof vi.fn>;
   };
   let externalNavigation: { navigateTo: ReturnType<typeof vi.fn>; reload: ReturnType<typeof vi.fn> };
+  let toastService: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
+  };
   const sessionUrl = `${environment.apiBaseUrl}/panel/identity/session`;
 
   beforeEach(() => {
@@ -26,12 +32,14 @@ describe('Session', () => {
       })),
     };
     externalNavigation = { navigateTo: vi.fn(), reload: vi.fn() };
+    toastService = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: Router, useValue: router },
         { provide: ExternalNavigation, useValue: externalNavigation },
+        { provide: ToastService, useValue: toastService },
       ],
     });
     session = TestBed.inject(Session);
@@ -56,7 +64,7 @@ describe('Session', () => {
     expect(session.authenticated()).toBe(true);
     expect(session.profile()?.name).toBe('Ada Lovelace');
     expect(session.profile()?.email).toBe('ada@example.com');
-    expect(session.notice()).toBeNull();
+    expect(toastService.error).not.toHaveBeenCalled();
   });
 
   it('hydrates to anonymous without notice when session is unauthenticated', () => {
@@ -65,10 +73,10 @@ describe('Session', () => {
 
     expect(session.authenticated()).toBe(false);
     expect(session.profile()).toBeNull();
-    expect(session.notice()).toBeNull();
+    expect(toastService.error).not.toHaveBeenCalled();
   });
 
-  it('hydrates to anonymous with notice when session lookup fails', () => {
+  it('hydrates to anonymous with a toast when session lookup fails', () => {
     session.hydrate();
     httpTesting.expectOne(sessionUrl).flush('error', {
       status: 503,
@@ -76,7 +84,7 @@ describe('Session', () => {
     });
 
     expect(session.authenticated()).toBe(false);
-    expect(session.notice()).toBe('No se pudo comprobar la sesión.');
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo comprobar la sesión.');
   });
 
   it('forces anonymous UI and clears login_error from the URL', () => {
@@ -86,7 +94,7 @@ describe('Session', () => {
     httpTesting.expectOne(sessionUrl).flush({ authenticated: false });
 
     expect(session.authenticated()).toBe(false);
-    expect(session.notice()).toBe('No se pudo entrar.');
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo entrar.');
     expect(router.navigate).toHaveBeenCalledWith([], {
       queryParams: { login_error: null },
       queryParamsHandling: 'merge',
@@ -111,7 +119,7 @@ describe('Session', () => {
 
     expect(session.authenticated()).toBe(false);
     expect(session.profile()).toBeNull();
-    expect(session.notice()).toBeNull();
+    expect(toastService.error).not.toHaveBeenCalled();
     expect(externalNavigation.reload).toHaveBeenCalled();
   });
 
@@ -132,7 +140,7 @@ describe('Session', () => {
 
     expect(session.authenticated()).toBe(true);
     expect(session.profile()?.email).toBe('ada@example.com');
-    expect(session.notice()).toBe('No se pudo salir.');
+    expect(toastService.error).toHaveBeenCalledWith('No se pudo salir.');
     expect(externalNavigation.reload).not.toHaveBeenCalled();
   });
 

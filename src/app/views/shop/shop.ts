@@ -225,6 +225,13 @@ export class ShopView implements OnInit {
         this.applyShop(null);
       }
     });
+
+    effect(() => {
+      const loadError = this.store.loadError();
+      if (loadError) {
+        this.toast.error(loadError);
+      }
+    });
   }
 
   ngOnInit(): void {

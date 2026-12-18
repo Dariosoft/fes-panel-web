@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ImageSelector } from '../../core/components/image-selector/image-selector';
@@ -18,6 +18,7 @@ import { ImageItem } from '../../core/models/image-item';
 import { Catalog } from '../../core/services/catalog/catalog';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
+import { ToastService } from '../../core/services/toast/toast.service';
 import { CategorySelector } from './components/category-selector/category-selector';
 
 @Component({
@@ -41,12 +42,12 @@ export class CatalogFormView implements OnInit {
   private readonly router = inject(Router);
   private readonly catalog = inject(Catalog);
   private readonly session = inject(Session);
+  private readonly toast = inject(ToastService);
   readonly categoriesStore = inject(CategoriesStore);
 
   readonly authenticated = this.session.authenticated;
   readonly saving = signal(false);
   readonly loadError = signal<string | null>(null);
-  readonly saveError = signal<string | null>(null);
   readonly images = signal<ImageItem[]>([]);
   readonly localProduct = signal(false);
   readonly selectedCategory = signal<Category | null>(null);
@@ -88,6 +89,22 @@ export class CatalogFormView implements OnInit {
   });
 
   private productId?: string;
+
+  constructor() {
+    effect(() => {
+      const loadError = this.loadError();
+      if (loadError) {
+        this.toast.error(loadError);
+      }
+    });
+
+    effect(() => {
+      const categoriesError = this.categoriesStore.loadError();
+      if (categoriesError) {
+        this.toast.error(categoriesError);
+      }
+    });
+  }
 
   get heading(): string {
     return this.productId ? 'Editar producto' : 'Nuevo producto';
@@ -186,7 +203,6 @@ export class CatalogFormView implements OnInit {
     }
 
     this.saving.set(true);
-    this.saveError.set(null);
     this.catalog.save(product).subscribe({
       next: (saved) => {
         this.saving.set(false);
@@ -199,7 +215,7 @@ export class CatalogFormView implements OnInit {
       },
       error: () => {
         this.saving.set(false);
-        this.saveError.set('No se pudo guardar el producto. Intentá nuevamente.');
+        this.toast.error('No se pudo guardar el producto. Intentá nuevamente.');
       },
     });
   }

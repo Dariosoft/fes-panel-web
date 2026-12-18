@@ -12,7 +12,6 @@ export class SessionBar {
   readonly authenticated = input(false);
   readonly name = input('');
   readonly email = input('');
-  readonly notice = input<string | null>(null);
   readonly collapsed = input(false);
 
   readonly enterWithGoogle = output<void>();

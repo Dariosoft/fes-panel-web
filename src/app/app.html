@@ -204,7 +204,6 @@
       [authenticated]="session.authenticated()"
       [name]="session.profile()?.name ?? ''"
       [email]="session.profile()?.email ?? ''"
-      [notice]="session.notice()"
       (enterWithGoogle)="session.enterWithGoogle()"
       (logout)="session.logout()"
     />

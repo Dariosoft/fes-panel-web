@@ -4,6 +4,7 @@ import { timeout } from 'rxjs';
 import { SESSION_STATUS, SessionStatus } from '../../constants/session-status';
 import { AuthenticatedSessionProfile } from '../../models/session-profile';
 import { ExternalNavigation } from '../navigation/external-navigation';
+import { ToastService } from '../toast/toast.service';
 import { PanelSession } from './panel-session';
 
 const LOGIN_ERROR_PARAM = 'login_error';
@@ -13,14 +14,13 @@ export class Session {
   private readonly panelSession = inject(PanelSession);
   private readonly router = inject(Router);
   private readonly externalNavigation = inject(ExternalNavigation);
+  private readonly toast = inject(ToastService);
 
   private readonly statusSignal = signal<SessionStatus>(SESSION_STATUS.anonymous);
   private readonly profileSignal = signal<AuthenticatedSessionProfile | null>(null);
-  private readonly noticeSignal = signal<string | null>(null);
 
   readonly status = this.statusSignal.asReadonly();
   readonly profile = this.profileSignal.asReadonly();
-  readonly notice = this.noticeSignal.asReadonly();
   readonly authenticated = computed(() => this.statusSignal() === SESSION_STATUS.authenticated);
 
   private resolveHydrated!: () => void;
@@ -44,8 +44,10 @@ export class Session {
           this.resolveHydrated();
         },
         error: () => {
-          this.setAnonymous('No se pudo comprobar la sesión.');
-          this.applyLoginErrorFromUrl();
+          this.setAnonymous();
+          if (!this.applyLoginErrorFromUrl()) {
+            this.toast.error('No se pudo comprobar la sesión.');
+          }
           this.resolveHydrated();
         },
       });
@@ -61,7 +63,7 @@ export class Session {
         this.setAnonymous();
         this.externalNavigation.reload();
       },
-      error: () => this.noticeSignal.set('No se pudo salir.'),
+      error: () => this.toast.error('No se pudo salir.'),
     });
   }
 
@@ -70,29 +72,29 @@ export class Session {
     return url.startsWith('/') ? url : `/${url}`;
   }
 
-  private applyLoginErrorFromUrl(): void {
+  private applyLoginErrorFromUrl(): boolean {
     const urlTree = this.router.parseUrl(this.router.url);
     if (!(LOGIN_ERROR_PARAM in urlTree.queryParams)) {
-      return;
+      return false;
     }
 
-    this.setAnonymous('No se pudo entrar.');
+    this.setAnonymous();
+    this.toast.error('No se pudo entrar.');
     void this.router.navigate([], {
       queryParams: { [LOGIN_ERROR_PARAM]: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+    return true;
   }
 
   private setAuthenticated(profile: AuthenticatedSessionProfile): void {
     this.statusSignal.set(SESSION_STATUS.authenticated);
     this.profileSignal.set(profile);
-    this.noticeSignal.set(null);
   }
 
-  private setAnonymous(notice: string | null = null): void {
+  private setAnonymous(): void {
     this.statusSignal.set(SESSION_STATUS.anonymous);
     this.profileSignal.set(null);
-    this.noticeSignal.set(notice);
   }
 }

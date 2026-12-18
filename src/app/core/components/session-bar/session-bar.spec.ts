@@ -33,12 +33,4 @@ describe('SessionBar', () => {
     expect(text).not.toContain('Entrar con Google');
   });
 
-  it('shows a notice when entry or logout fails', async () => {
-    fixture.componentRef.setInput('notice', 'No se pudo entrar.');
-
-    await fixture.whenStable();
-
-    const alert = fixture.nativeElement.querySelector('[role="alert"]');
-    expect(alert.textContent).toContain('No se pudo entrar.');
-  });
 });
