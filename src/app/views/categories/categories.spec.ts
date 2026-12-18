@@ -18,10 +18,7 @@ describe('CategoriesView', () => {
   let categoriesSignal: WritableSignal<Category[]>;
   let loadingSignal: WritableSignal<boolean>;
   let loadErrorSignal: WritableSignal<string | null>;
-  let creatingSignal: WritableSignal<boolean>;
-  let updatingIdSignal: WritableSignal<string | null>;
   let savingSignal: WritableSignal<boolean>;
-  let deletingIdSignal: WritableSignal<string | null>;
   let shopSignal: WritableSignal<Shop | null>;
   let shopLoad: ReturnType<typeof vi.fn>;
   let store: {
@@ -29,16 +26,10 @@ describe('CategoriesView', () => {
     orderedCategories: Signal<readonly Category[]>;
     loading: Signal<boolean>;
     loadError: Signal<string | null>;
-    creating: Signal<boolean>;
-    updatingId: Signal<string | null>;
     saving: Signal<boolean>;
-    deletingId: Signal<string | null>;
     load: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
-    create: ReturnType<typeof vi.fn>;
-    rename: ReturnType<typeof vi.fn>;
-    saveOrder: ReturnType<typeof vi.fn>;
-    remove: ReturnType<typeof vi.fn>;
+    persist: ReturnType<typeof vi.fn>;
   };
 
   const configure = async (): Promise<void> => {
@@ -153,10 +144,7 @@ describe('CategoriesView', () => {
     categoriesSignal = signal<Category[]>([]);
     loadingSignal = signal(false);
     loadErrorSignal = signal<string | null>(null);
-    creatingSignal = signal(false);
-    updatingIdSignal = signal<string | null>(null);
     savingSignal = signal(false);
-    deletingIdSignal = signal<string | null>(null);
     shopSignal = signal<Shop | null>({
       name: 'Mi tienda',
       description: null,
@@ -169,29 +157,10 @@ describe('CategoriesView', () => {
       orderedCategories: computed(() => sortCategoriesByOrder(categoriesSignal())),
       loading: loadingSignal.asReadonly(),
       loadError: loadErrorSignal.asReadonly(),
-      creating: creatingSignal.asReadonly(),
-      updatingId: updatingIdSignal.asReadonly(),
       saving: savingSignal.asReadonly(),
-      deletingId: deletingIdSignal.asReadonly(),
       load: vi.fn(),
       retry: vi.fn(),
-      create: vi.fn((name: string) => {
-        const category: Category = {
-          id: `new-${name}`,
-          name,
-          order: categoriesSignal().length + 1,
-        };
-        categoriesSignal.update((categories) => [...categories, category]);
-        return of(category);
-      }),
-      rename: vi.fn((id: string, name: string) => {
-        const category: Category = { id, name };
-        categoriesSignal.update((categories) =>
-          categories.map((candidate) => (candidate.id === id ? category : candidate)),
-        );
-        return of(category);
-      }),
-      saveOrder: vi.fn((items: readonly CategoryOrderItem[]) => {
+      persist: vi.fn((items: readonly CategoryOrderItem[]) => {
         const saved: Category[] = items.map((category, index) => ({
           id: category.id ?? `saved-${index + 1}`,
           name: category.name,
@@ -203,12 +172,6 @@ describe('CategoriesView', () => {
         }));
         categoriesSignal.set(saved);
         return of(saved);
-      }),
-      remove: vi.fn((id: string) => {
-        categoriesSignal.update((categories) =>
-          categories.filter((candidate) => candidate.id !== id),
-        );
-        return of(undefined);
       }),
     };
   });
@@ -395,7 +358,7 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(store.saveOrder).toHaveBeenCalledWith([
+    expect(store.persist).toHaveBeenCalledWith([
       {
         id: 'c1',
         name: 'Mates',
@@ -463,8 +426,7 @@ describe('CategoriesView', () => {
 
     submitEdit(category, '  Zapatos  ');
 
-    expect(store.rename).not.toHaveBeenCalled();
-    expect(store.saveOrder).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
     expect(findNode('Zapatos')).toBeDefined();
     expect(findNode('Mates')).toBeUndefined();
     expect(text()).toContain('Tenés cambios locales.');
@@ -537,7 +499,7 @@ describe('CategoriesView', () => {
     expect(fixture.componentInstance.draftCategories().map((category) => category.order)).toEqual([
       1, 2, 3,
     ]);
-    expect(store.saveOrder).not.toHaveBeenCalled();
+    expect(store.persist).not.toHaveBeenCalled();
     expect(text()).toContain('Tenés cambios locales.');
   });
 
@@ -578,7 +540,7 @@ describe('CategoriesView', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(store.saveOrder).toHaveBeenCalledWith([
+    expect(store.persist).toHaveBeenCalledWith([
       { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
       { id: 'c1', name: 'Ofertas', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
@@ -588,7 +550,7 @@ describe('CategoriesView', () => {
 
   it('keeps local changes and shows an error when saving fails', async () => {
     categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
-    store.saveOrder = vi.fn(() => throwError(() => new Error('boom')));
+    store.persist = vi.fn(() => throwError(() => new Error('boom')));
     await configure();
 
     fixture.componentInstance.moveCategory('c1', 'c1');
@@ -616,14 +578,13 @@ describe('CategoriesView', () => {
     expect(findButton('Crear categoría').disabled).toBe(false);
     expect(findButton('Eliminar categoría').disabled).toBe(false);
     await submitCreate('Juguetes');
-    expect(store.create).not.toHaveBeenCalled();
     expect(findNode('Juguetes')).toBeDefined();
 
     savingSignal.set(true);
     fixture.detectChanges();
     expect(findButton('Guardando…').disabled).toBe(true);
-    fixture.componentInstance.saveCategories();
-    expect(store.saveOrder).not.toHaveBeenCalled();
+    fixture.componentInstance.persist();
+    expect(store.persist).not.toHaveBeenCalled();
   });
 
   it('rejects blank category names when creating', async () => {
@@ -631,7 +592,6 @@ describe('CategoriesView', () => {
 
     await submitCreate('   ');
 
-    expect(store.create).not.toHaveBeenCalled();
     expect(text()).toContain('Ingresá un nombre para la categoría.');
   });
 
@@ -640,7 +600,6 @@ describe('CategoriesView', () => {
 
     await submitCreate(`  ${'a'.repeat(31)}  `);
 
-    expect(store.create).not.toHaveBeenCalled();
     expect(text()).toContain('El nombre no puede superar los 30 caracteres.');
   });
 
@@ -649,7 +608,6 @@ describe('CategoriesView', () => {
 
     await submitCreate('  Mates  ');
 
-    expect(store.create).not.toHaveBeenCalled();
     expect(fixture.componentInstance.createForm.controls.name.value).toBe('');
     expect(text()).toContain('Categoría agregada. Guardá los cambios para confirmarla.');
     expect(findNode('Mates')).toBeDefined();
@@ -662,7 +620,6 @@ describe('CategoriesView', () => {
 
     await submitCreate('MATES');
 
-    expect(store.create).not.toHaveBeenCalled();
     expect(text()).toContain('Esa categoría ya existía');
     expect(nodeElements()).toHaveLength(1);
   });
@@ -676,7 +633,7 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(store.saveOrder).toHaveBeenCalledWith([
+    expect(store.persist).toHaveBeenCalledWith([
       { id: null, name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
       { id: null, name: 'Termos', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
@@ -695,7 +652,6 @@ describe('CategoriesView', () => {
     findDialogButton('Cancelar').click();
     fixture.detectChanges();
 
-    expect(store.remove).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
@@ -709,7 +665,6 @@ describe('CategoriesView', () => {
     dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
-    expect(store.remove).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
@@ -728,7 +683,6 @@ describe('CategoriesView', () => {
     findDialogButton('Eliminar').click();
     fixture.detectChanges();
 
-    expect(store.remove).not.toHaveBeenCalled();
     expect(findNode('Mates')).toBeUndefined();
     expect(text()).toContain('Categoría eliminada. Guardá los cambios para confirmarla.');
     expect(findButton('Guardar categorías').disabled).toBe(false);
@@ -737,7 +691,7 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(store.saveOrder).toHaveBeenCalledWith([
+    expect(store.persist).toHaveBeenCalledWith([
       { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
   });
@@ -753,7 +707,6 @@ describe('CategoriesView', () => {
     findDialogButton('Eliminar').click();
     fixture.detectChanges();
 
-    expect(store.remove).not.toHaveBeenCalled();
     expect(findNode('Mates')).toBeUndefined();
     expect(findButton('Guardar categorías').disabled).toBe(true);
   });

@@ -9,7 +9,20 @@ describe('CategoryRecovery', () => {
   let recovery: CategoryRecovery;
   let authenticated: boolean;
 
-  const operation: PendingCategoryOperation = { kind: 'create', name: 'Mates' };
+  const operation: PendingCategoryOperation = {
+    kind: 'persist',
+    categories: [
+      {
+        id: 'c1',
+        name: 'Mates',
+        order: 1,
+        backgroundColor: '#ffffff',
+        borderColor: '#d9d3cd',
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
+      },
+    ],
+  };
 
   beforeEach(() => {
     sessionStorage.clear();

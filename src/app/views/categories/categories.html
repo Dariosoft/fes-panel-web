@@ -12,7 +12,7 @@
         type="button"
         class="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
         [disabled]="!isDirty() || store.saving()"
-        (click)="saveCategories()"
+        (click)="persist()"
         [title]="isDirty() ? 'Guardar cambios de categorías' : 'No hay cambios para guardar'"
       >
         <lucide-icon [img]="saveIcon" [size]="18" aria-hidden="true" />
@@ -359,7 +359,7 @@
         type="button"
         class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
         [disabled]="!isDirty() || store.saving()"
-        (click)="saveCategories()"
+        (click)="persist()"
       >
         {{ store.saving() ? 'Guardando…' : 'Guardar categorías' }}
       </button>

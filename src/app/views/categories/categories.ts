@@ -438,7 +438,7 @@ export class CategoriesView implements OnInit {
     this.actionError.set(null);
   }
 
-  saveCategories(): void {
+  persist(): void {
     if (!this.isDirty() || this.store.saving()) {
       return;
     }
@@ -454,7 +454,7 @@ export class CategoriesView implements OnInit {
       borderColorEnabled: this.categoryBorderEnabled(category),
     }));
 
-    this.store.saveOrder(payload).subscribe({
+    this.store.persist(payload).subscribe({
       next: () => {
         this.cancelEdit();
         this.successNotice.set('Categorías guardadas correctamente.');

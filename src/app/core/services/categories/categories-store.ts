@@ -25,20 +25,14 @@ export class CategoriesStore {
   private readonly categoriesSignal = signal<Category[]>([]);
   private readonly loadingSignal = signal(false);
   private readonly loadErrorSignal = signal<string | null>(null);
-  private readonly creatingSignal = signal(false);
-  private readonly updatingIdSignal = signal<string | null>(null);
   private readonly savingSignal = signal(false);
-  private readonly deletingIdSignal = signal<string | null>(null);
 
   readonly categories = this.categoriesSignal.asReadonly();
   readonly sortedCategories = computed(() => sortCategoriesByName(this.categoriesSignal()));
   readonly orderedCategories = computed(() => sortCategoriesByOrder(this.categoriesSignal()));
   readonly loading = this.loadingSignal.asReadonly();
   readonly loadError = this.loadErrorSignal.asReadonly();
-  readonly creating = this.creatingSignal.asReadonly();
-  readonly updatingId = this.updatingIdSignal.asReadonly();
   readonly saving = this.savingSignal.asReadonly();
-  readonly deletingId = this.deletingIdSignal.asReadonly();
 
   constructor() {
     effect(() => {
@@ -67,43 +61,7 @@ export class CategoriesStore {
     this.load();
   }
 
-  create(name: string): Observable<Category> {
-    if (this.creatingSignal()) {
-      return EMPTY;
-    }
-
-    const normalizedName = normalizeCategoryName(name);
-    this.creatingSignal.set(true);
-
-    return this.panelCategories.create(normalizedName).pipe(
-      tap((category) => this.upsert(category)),
-      catchError((error: unknown) =>
-        this.fail(error, { kind: 'create', name: normalizedName }),
-      ),
-      finalize(() => this.creatingSignal.set(false)),
-    );
-  }
-
-  rename(id: string, name: string): Observable<Category> {
-    if (this.updatingIdSignal() !== null) {
-      return EMPTY;
-    }
-
-    const normalizedName = normalizeCategoryName(name);
-    this.updatingIdSignal.set(id);
-
-    return this.panelCategories.rename(id, normalizedName).pipe(
-      tap((category) => this.replaceById(id, category)),
-      catchError((error: unknown) =>
-        this.fail(error, { kind: 'update', categoryId: id, name: normalizedName }),
-      ),
-      finalize(() => this.updatingIdSignal.set(null)),
-    );
-  }
-
-  saveOrder(
-    categories: readonly CategoryOrderItem[],
-  ): Observable<Category[]> {
+  persist(categories: readonly CategoryOrderItem[]): Observable<Category[]> {
     if (this.savingSignal()) {
       return EMPTY;
     }
@@ -119,26 +77,12 @@ export class CategoriesStore {
     }));
     this.savingSignal.set(true);
 
-    return this.panelCategories.saveOrder(payload).pipe(
+    return this.panelCategories.persist(payload).pipe(
       tap((saved) => this.categoriesSignal.set(saved)),
       catchError((error: unknown) =>
-        this.fail(error, { kind: 'saveOrder', categories: payload }),
+        this.fail(error, { kind: 'persist', categories: payload }),
       ),
       finalize(() => this.savingSignal.set(false)),
-    );
-  }
-
-  remove(id: string): Observable<void> {
-    if (this.deletingIdSignal() !== null) {
-      return EMPTY;
-    }
-
-    this.deletingIdSignal.set(id);
-
-    return this.panelCategories.remove(id).pipe(
-      tap(() => this.removeById(id)),
-      catchError((error: unknown) => this.fail(error, { kind: 'delete', categoryId: id })),
-      finalize(() => this.deletingIdSignal.set(null)),
     );
   }
 
@@ -160,24 +104,9 @@ export class CategoriesStore {
   }
 
   private replay(operation: PendingCategoryOperation): Observable<unknown> {
-    switch (operation.kind) {
-      case 'create':
-        return operation.name
-          ? this.panelCategories.create(operation.name)
-          : throwError(() => new Error('La operación pendiente no tiene nombre.'));
-      case 'update':
-        return operation.categoryId && operation.name
-          ? this.panelCategories.rename(operation.categoryId, operation.name)
-          : throwError(() => new Error('La operación pendiente no tiene categoría.'));
-      case 'saveOrder':
-        return operation.categories
-          ? this.panelCategories.saveOrder(operation.categories)
-          : throwError(() => new Error('La operación pendiente no tiene categorías.'));
-      case 'delete':
-        return operation.categoryId
-          ? this.panelCategories.remove(operation.categoryId)
-          : throwError(() => new Error('La operación pendiente no tiene categoría.'));
-    }
+    return operation.categories
+      ? this.panelCategories.persist(operation.categories)
+      : throwError(() => new Error('La operación pendiente no tiene categorías.'));
   }
 
   private fail(error: unknown, operation: PendingCategoryOperation): Observable<never> {
@@ -186,17 +115,5 @@ export class CategoriesStore {
       this.session.enterWithGoogle();
     }
     return throwError(() => error);
-  }
-
-  private replaceById(id: string, category: Category): void {
-    this.categoriesSignal.update((categories) =>
-      categories.map((candidate) => (candidate.id === id ? category : candidate)),
-    );
-  }
-
-  private removeById(id: string): void {
-    this.categoriesSignal.update((categories) =>
-      categories.filter((candidate) => candidate.id !== id),
-    );
   }
 }

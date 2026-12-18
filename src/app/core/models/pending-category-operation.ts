@@ -1,10 +1,8 @@
 import { CategoryOrderItem } from './category';
 
-export type PendingCategoryOperationKind = 'create' | 'update' | 'delete' | 'saveOrder';
+export type PendingCategoryOperationKind = 'persist';
 
 export interface PendingCategoryOperation {
   kind: PendingCategoryOperationKind;
-  categoryId?: string;
-  name?: string;
   categories?: CategoryOrderItem[];
 }

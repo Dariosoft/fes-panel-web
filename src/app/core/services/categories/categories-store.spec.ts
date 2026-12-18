@@ -21,6 +21,16 @@ describe('CategoriesStore', () => {
     httpTesting.expectOne(baseUrl).flush(categories);
   };
 
+  const persistedItem = {
+    id: 'c1',
+    name: 'Mates',
+    order: 1,
+    backgroundColor: '#ffffff',
+    borderColor: '#d9d3cd',
+    backgroundColorEnabled: true,
+    borderColorEnabled: true,
+  };
+
   beforeEach(() => {
     sessionStorage.clear();
     authenticated = signal(true);
@@ -81,7 +91,7 @@ describe('CategoriesStore', () => {
     ]);
   });
 
-  it('saves normalized category order, updates the list and blocks duplicate saves', () => {
+  it('persists normalized categories, updates the list and blocks duplicate savings', () => {
     loadCategories([
       { id: 'c1', name: 'Mates', order: 1 },
       { id: 'c2', name: 'Termos', order: 2 },
@@ -89,20 +99,32 @@ describe('CategoriesStore', () => {
     let saved: Category[] | undefined;
 
     store
-      .saveOrder([
-        { id: 'c2', name: '  Termos  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
-        { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456', backgroundColorEnabled: true, borderColorEnabled: true },
+      .persist([
+        {
+          id: 'c2',
+          name: '  Termos  ',
+          order: 1,
+          backgroundColor: '#ffffff',
+          borderColor: '#d9d3cd',
+          backgroundColorEnabled: true,
+          borderColorEnabled: true,
+        },
+        {
+          id: 'c1',
+          name: 'Mates',
+          order: 2,
+          backgroundColor: '#f8f6f3',
+          borderColor: '#123456',
+          backgroundColorEnabled: true,
+          borderColorEnabled: true,
+        },
       ])
       .subscribe((result) => (saved = result));
     expect(store.saving()).toBe(true);
 
-    store
-      .saveOrder([
-        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
-      ])
-      .subscribe();
+    store.persist([persistedItem]).subscribe();
 
-    const request = httpTesting.expectOne(`${baseUrl}/order`);
+    const request = httpTesting.expectOne(`${baseUrl}/persist`);
     expect(request.request.method).toBe('PUT');
     expect(request.request.withCredentials).toBe(true);
     expect(request.request.body).toEqual([
@@ -126,8 +148,24 @@ describe('CategoriesStore', () => {
       },
     ]);
     const response = [
-      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
-      { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456', backgroundColorEnabled: true, borderColorEnabled: true },
+      {
+        id: 'c2',
+        name: 'Termos',
+        order: 1,
+        backgroundColor: '#ffffff',
+        borderColor: '#d9d3cd',
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
+      },
+      {
+        id: 'c1',
+        name: 'Mates',
+        order: 2,
+        backgroundColor: '#f8f6f3',
+        borderColor: '#123456',
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
+      },
     ];
     request.flush(response);
 
@@ -136,16 +174,24 @@ describe('CategoriesStore', () => {
     expect(store.orderedCategories().map((category) => category.id)).toEqual(['c2', 'c1']);
   });
 
-  it('sends null id for new categories when saving the visible state', () => {
+  it('sends null id for new categories when persisting the visible state', () => {
     loadCategories([]);
 
     store
-      .saveOrder([
-        { id: null, name: '  Nueva  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
+      .persist([
+        {
+          id: null,
+          name: '  Nueva  ',
+          order: 1,
+          backgroundColor: '#ffffff',
+          borderColor: '#d9d3cd',
+          backgroundColorEnabled: true,
+          borderColorEnabled: true,
+        },
       ])
       .subscribe();
 
-    const request = httpTesting.expectOne(`${baseUrl}/order`);
+    const request = httpTesting.expectOne(`${baseUrl}/persist`);
     expect(request.request.body).toEqual([
       {
         id: null,
@@ -158,27 +204,31 @@ describe('CategoriesStore', () => {
       },
     ]);
     request.flush([
-      { id: 'c3', name: 'Nueva', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
+      {
+        id: 'c3',
+        name: 'Nueva',
+        order: 1,
+        backgroundColor: '#ffffff',
+        borderColor: '#d9d3cd',
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
+      },
     ]);
   });
 
-  it('propagates order save errors keeping categories unchanged', () => {
-    loadCategories([{ id: 'c1', name: 'Mates', order: 1 }]);
+  it('propagates persist errors keeping categories unchanged', () => {
+    loadCategories([persistedItem]);
     let failed = false;
 
-    store
-      .saveOrder([
-        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
-      ])
-      .subscribe({ error: () => (failed = true) });
-    httpTesting.expectOne(`${baseUrl}/order`).flush('error', {
+    store.persist([persistedItem]).subscribe({ error: () => (failed = true) });
+    httpTesting.expectOne(`${baseUrl}/persist`).flush('error', {
       status: 500,
       statusText: 'Error',
     });
 
     expect(failed).toBe(true);
     expect(store.saving()).toBe(false);
-    expect(store.orderedCategories()).toEqual([{ id: 'c1', name: 'Mates', order: 1 }]);
+    expect(store.orderedCategories()).toEqual([persistedItem]);
   });
 
   it('keeps the list and exposes a Spanish error when loading fails', () => {
@@ -205,121 +255,6 @@ describe('CategoriesStore', () => {
     expect(store.sortedCategories()).toEqual([{ id: 'c1', name: 'Mates' }]);
   });
 
-  it('creates a normalized category and blocks duplicate submissions while creating', () => {
-    loadCategories([]);
-
-    let created: Category | undefined;
-    store.create('  Mates  ').subscribe((category) => (created = category));
-    expect(store.creating()).toBe(true);
-
-    store.create('Termos').subscribe();
-    const request = httpTesting.expectOne(baseUrl);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.withCredentials).toBe(true);
-    expect(request.request.body).toEqual({ name: 'Mates' });
-    request.flush({ id: 'c1', name: 'Mates' });
-
-    expect(created).toEqual({ id: 'c1', name: 'Mates' });
-    expect(store.creating()).toBe(false);
-    expect(store.sortedCategories()).toEqual([{ id: 'c1', name: 'Mates' }]);
-  });
-
-  it('does not duplicate an existing category when creating a repeated name ignoring case', () => {
-    loadCategories([{ id: 'c1', name: 'Mates' }]);
-
-    store.create('MATES').subscribe();
-    const request = httpTesting.expectOne(baseUrl);
-    request.flush({ id: 'c2', name: 'Mates' });
-
-    expect(store.sortedCategories()).toEqual([{ id: 'c2', name: 'Mates' }]);
-  });
-
-  it('propagates creation errors without discarding the current state', () => {
-    loadCategories([{ id: 'c1', name: 'Mates' }]);
-    let failed = false;
-
-    store.create('Termos').subscribe({ error: () => (failed = true) });
-    httpTesting.expectOne(baseUrl).flush('error', { status: 500, statusText: 'Error' });
-
-    expect(failed).toBe(true);
-    expect(store.creating()).toBe(false);
-    expect(store.sortedCategories()).toEqual([{ id: 'c1', name: 'Mates' }]);
-  });
-
-  it('renames a category, reorders the list and blocks duplicate updates while updating', () => {
-    loadCategories([
-      { id: 'c1', name: 'Mates' },
-      { id: 'c2', name: 'Termos' },
-    ]);
-
-    let renamed: Category | undefined;
-    store.rename('c1', '  Zapatos  ').subscribe((category) => (renamed = category));
-    expect(store.updatingId()).toBe('c1');
-
-    store.rename('c2', 'Otro').subscribe();
-    const request = httpTesting.expectOne(`${baseUrl}/c1`);
-    expect(request.request.method).toBe('PUT');
-    expect(request.request.withCredentials).toBe(true);
-    expect(request.request.body).toEqual({ name: 'Zapatos' });
-    request.flush({ id: 'c1', name: 'Zapatos' });
-
-    expect(renamed).toEqual({ id: 'c1', name: 'Zapatos' });
-    expect(store.updatingId()).toBeNull();
-    expect(store.sortedCategories().map((category) => category.name)).toEqual([
-      'Termos',
-      'Zapatos',
-    ]);
-  });
-
-  it('propagates renaming errors and keeps the category unchanged', () => {
-    loadCategories([{ id: 'c1', name: 'Mates' }]);
-    let failed = false;
-
-    store.rename('c1', 'Termos').subscribe({ error: () => (failed = true) });
-    httpTesting.expectOne(`${baseUrl}/c1`).flush('error', {
-      status: 500,
-      statusText: 'Error',
-    });
-
-    expect(failed).toBe(true);
-    expect(store.updatingId()).toBeNull();
-    expect(store.sortedCategories()).toEqual([{ id: 'c1', name: 'Mates' }]);
-  });
-
-  it('removes a category and blocks duplicate deletions while removing', () => {
-    loadCategories([
-      { id: 'c1', name: 'Mates' },
-      { id: 'c2', name: 'Termos' },
-    ]);
-
-    store.remove('c1').subscribe();
-    expect(store.deletingId()).toBe('c1');
-
-    store.remove('c2').subscribe();
-    const request = httpTesting.expectOne(`${baseUrl}/c1`);
-    expect(request.request.method).toBe('DELETE');
-    expect(request.request.withCredentials).toBe(true);
-    request.flush(null);
-
-    expect(store.deletingId()).toBeNull();
-    expect(store.sortedCategories()).toEqual([{ id: 'c2', name: 'Termos' }]);
-  });
-
-  it('propagates removal errors and keeps the category in the list', () => {
-    loadCategories([{ id: 'c1', name: 'Mates' }]);
-    let failed = false;
-
-    store.remove('c1').subscribe({ error: () => (failed = true) });
-    httpTesting.expectOne(`${baseUrl}/c1`).flush('error', {
-      status: 500,
-      statusText: 'Error',
-    });
-
-    expect(failed).toBe(true);
-    expect(store.deletingId()).toBeNull();
-    expect(store.sortedCategories()).toEqual([{ id: 'c1', name: 'Mates' }]);
-  });
-
   it('upserts categories from a saved product without duplicating by id or name', () => {
     loadCategories([{ id: 'c1', name: 'Mates' }]);
 
@@ -332,19 +267,19 @@ describe('CategoriesStore', () => {
     expect(store.sortedCategories().map((category) => category.id)).toEqual(['c2', 'c3']);
   });
 
-  it('remembers a 401, starts login and retries once when the session returns', () => {
+  it('remembers a 401, starts login and retries persist once when the session returns', () => {
     loadCategories([]);
 
     let failed = false;
-    store.create('Mates').subscribe({ error: () => (failed = true) });
-    httpTesting.expectOne(baseUrl).flush('unauthorized', {
+    store.persist([persistedItem]).subscribe({ error: () => (failed = true) });
+    httpTesting.expectOne(`${baseUrl}/persist`).flush('unauthorized', {
       status: 401,
       statusText: 'Unauthorized',
     });
 
     expect(failed).toBe(true);
     expect(enterWithGoogle).toHaveBeenCalled();
-    expect(store.creating()).toBe(false);
+    expect(store.saving()).toBe(false);
     expect(sessionStorage.getItem(CATEGORY_STORAGE_KEYS.pendingOperation)).toContain('Mates');
 
     authenticated.set(false);
@@ -352,33 +287,33 @@ describe('CategoriesStore', () => {
     authenticated.set(true);
     TestBed.flushEffects();
 
-    const retry = httpTesting.expectOne(baseUrl);
-    expect(retry.request.method).toBe('POST');
-    expect(retry.request.body).toEqual({ name: 'Mates' });
-    retry.flush({ id: 'c1', name: 'Mates' });
+    const retry = httpTesting.expectOne(`${baseUrl}/persist`);
+    expect(retry.request.method).toBe('PUT');
+    expect(retry.request.body).toEqual([persistedItem]);
+    retry.flush([persistedItem]);
 
-    httpTesting.expectOne(baseUrl).flush([{ id: 'c1', name: 'Mates' }]);
+    httpTesting.expectOne(baseUrl).flush([persistedItem]);
 
     expect(sessionStorage.getItem(CATEGORY_STORAGE_KEYS.pendingOperation)).toBeNull();
-    expect(store.sortedCategories()).toEqual([{ id: 'c1', name: 'Mates' }]);
+    expect(store.sortedCategories()).toEqual([persistedItem]);
   });
 
   it('clears the pending operation when the retry after 401 fails again', () => {
     loadCategories([]);
 
-    store.rename('c1', 'Termos').subscribe({ error: () => undefined });
-    httpTesting.expectOne(`${baseUrl}/c1`).flush('unauthorized', {
+    store.persist([persistedItem]).subscribe({ error: () => undefined });
+    httpTesting.expectOne(`${baseUrl}/persist`).flush('unauthorized', {
       status: 401,
       statusText: 'Unauthorized',
     });
-    expect(sessionStorage.getItem(CATEGORY_STORAGE_KEYS.pendingOperation)).toContain('Termos');
+    expect(sessionStorage.getItem(CATEGORY_STORAGE_KEYS.pendingOperation)).toContain('Mates');
 
     authenticated.set(false);
     TestBed.flushEffects();
     authenticated.set(true);
     TestBed.flushEffects();
 
-    const retry = httpTesting.expectOne(`${baseUrl}/c1`);
+    const retry = httpTesting.expectOne(`${baseUrl}/persist`);
     expect(retry.request.method).toBe('PUT');
     retry.flush('unauthorized', { status: 401, statusText: 'Unauthorized' });
 
@@ -389,5 +324,19 @@ describe('CategoriesStore', () => {
     authenticated.set(true);
     TestBed.flushEffects();
     httpTesting.expectNone(baseUrl);
+  });
+
+  it('replays a pending operation without categories as an error', () => {
+    sessionStorage.setItem(
+      CATEGORY_STORAGE_KEYS.pendingOperation,
+      JSON.stringify({ kind: 'persist' }),
+    );
+
+    authenticated.set(false);
+    TestBed.flushEffects();
+    authenticated.set(true);
+    TestBed.flushEffects();
+
+    expect(sessionStorage.getItem(CATEGORY_STORAGE_KEYS.pendingOperation)).toBeNull();
   });
 });
