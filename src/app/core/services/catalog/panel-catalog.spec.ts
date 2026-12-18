@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
+import { CatalogPage } from '../../models/catalog-page';
 import { CatalogProduct, EditableProduct } from '../../models/catalog-product';
 import { PanelCatalog } from './panel-catalog';
 
@@ -10,6 +11,14 @@ describe('PanelCatalog', () => {
   let httpTesting: HttpTestingController;
 
   const baseUrl = `${environment.apiBaseUrl}/panel/catalog`;
+  const pageOf = <T>(items: T[], overrides: Partial<CatalogPage<T>> = {}): CatalogPage<T> => ({
+    items,
+    page: 1,
+    size: 24,
+    totalItems: items.length,
+    totalPages: items.length > 0 ? 1 : 0,
+    ...overrides,
+  });
   const editable: EditableProduct = {
     name: 'Mate',
     price: 1500,
@@ -37,15 +46,44 @@ describe('PanelCatalog', () => {
     const request = httpTesting.expectOne(`${baseUrl}/products`);
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBe(true);
-    request.flush([]);
+    request.flush(pageOf([]));
+  });
+
+  it('maps pagination metadata from the API payload', () => {
+    let page: CatalogPage<CatalogProduct> | undefined;
+    panelCatalog.list({ page: 2, size: 48 }).subscribe((result) => (page = result));
+
+    const request = httpTesting.expectOne(`${baseUrl}/products?page=2&size=48`);
+    request.flush(
+      pageOf(
+        [
+          {
+            id: 'product-1',
+            ownerAccountId: 'account-1',
+            name: 'Mate',
+            price: 1500,
+            currency: 'ARS',
+            stock: null,
+            description: null,
+            stage: 'draft',
+            images: [],
+            createdAt: '2026-01-01T00:00:00Z',
+          },
+        ],
+        { page: 2, size: 48, totalItems: 60, totalPages: 2 },
+      ),
+    );
+
+    expect(page).toMatchObject({ page: 2, size: 48, totalItems: 60, totalPages: 2 });
+    expect(page?.items).toHaveLength(1);
   });
 
   it('maps server ownership, origin and images from the API payload', () => {
     let products: CatalogProduct[] | undefined;
-    panelCatalog.list().subscribe((result) => (products = result));
+    panelCatalog.list().subscribe((result) => (products = result.items));
 
     const request = httpTesting.expectOne(`${baseUrl}/products`);
-    request.flush([
+    request.flush(pageOf([
       {
         id: 'product-1',
         ownerAccountId: 'account-1',
@@ -58,7 +96,7 @@ describe('PanelCatalog', () => {
         images: [{ id: 'image-1', url: 'https://api/catalog/images/image-1' }],
         createdAt: '2026-01-01T00:00:00Z',
       },
-    ]);
+    ]));
 
     expect(products?.[0].owned).toBe(true);
     expect(products?.[0].origin).toBe('server');
@@ -72,10 +110,10 @@ describe('PanelCatalog', () => {
 
   it('maps the product category from the API payload', () => {
     let products: CatalogProduct[] | undefined;
-    panelCatalog.list().subscribe((result) => (products = result));
+    panelCatalog.list().subscribe((result) => (products = result.items));
 
     const request = httpTesting.expectOne(`${baseUrl}/products`);
-    request.flush([
+    request.flush(pageOf([
       {
         id: 'product-1',
         ownerAccountId: 'account-1',
@@ -89,17 +127,17 @@ describe('PanelCatalog', () => {
         images: [],
         createdAt: '2026-01-01T00:00:00Z',
       },
-    ]);
+    ]));
 
     expect(products?.[0].category).toEqual({ id: 'category-1', name: 'Mates', order: 2 });
   });
 
   it('treats products without an owner as unowned', () => {
     let products: CatalogProduct[] | undefined;
-    panelCatalog.list().subscribe((result) => (products = result));
+    panelCatalog.list().subscribe((result) => (products = result.items));
 
     const request = httpTesting.expectOne(`${baseUrl}/products`);
-    request.flush([
+    request.flush(pageOf([
       {
         id: 'product-2',
         ownerAccountId: null,
@@ -111,19 +149,19 @@ describe('PanelCatalog', () => {
         images: [],
         createdAt: '2026-01-02T00:00:00Z',
       },
-    ]);
+    ]));
 
     expect(products?.[0].owned).toBe(false);
     expect(products?.[0].description).toBeNull();
   });
 
-  it('adds the name filter to the list request', () => {
-    panelCatalog.list('mat').subscribe();
+  it('adds the name filter and pagination to the list request', () => {
+    panelCatalog.list({ name: 'mat', page: 2, size: 48 }).subscribe();
 
-    const request = httpTesting.expectOne(`${baseUrl}/products?name=mat`);
+    const request = httpTesting.expectOne(`${baseUrl}/products?name=mat&page=2&size=48`);
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBe(true);
-    request.flush([]);
+    request.flush(pageOf([]));
   });
 
   it('creates products as multipart with credentials', () => {

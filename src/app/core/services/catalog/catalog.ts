@@ -1,8 +1,24 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of, switchMap, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  Subscription,
+  catchError,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
+import {
+  CATALOG_DEFAULT_PAGE,
+  CATALOG_MAX_PAGE_SIZE,
+  CATALOG_PAGE_SIZE,
+} from '../../constants/catalog-pagination';
 import { PRODUCT_ORIGIN } from '../../constants/product-origin';
 import { PRODUCT_STAGE } from '../../constants/product-stage';
+import { CatalogPage, CatalogListQuery } from '../../models/catalog-page';
 import { CatalogProduct, EditableProduct } from '../../models/catalog-product';
 import { PendingCatalogOperation } from '../../models/pending-catalog-operation';
 import { Session } from '../session/session';
@@ -20,10 +36,19 @@ export class Catalog {
   private readonly localProductsSignal = signal<CatalogProduct[]>([]);
   private readonly serverProductsSignal = signal<CatalogProduct[]>([]);
   private readonly filterSignal = signal('');
+  private readonly pageSignal = signal(CATALOG_DEFAULT_PAGE);
+  private readonly sizeSignal = signal(CATALOG_PAGE_SIZE);
+  private readonly totalItemsSignal = signal(0);
+  private readonly totalPagesSignal = signal(0);
   private readonly loadingSignal = signal(false);
   private readonly errorSignal = signal<string | null>(null);
+  private serverSubscription?: Subscription;
 
   readonly filter = this.filterSignal.asReadonly();
+  readonly page = this.pageSignal.asReadonly();
+  readonly size = this.sizeSignal.asReadonly();
+  readonly totalItems = this.totalItemsSignal.asReadonly();
+  readonly totalPages = this.totalPagesSignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
 
@@ -45,18 +70,28 @@ export class Catalog {
     });
   }
 
-  applyFilter(name: string): void {
-    this.filterSignal.set(name.trim());
+  setQuery(query: CatalogListQuery): void {
+    const changed = this.applyQuerySignals(query);
+    if (!changed) {
+      return;
+    }
     if (this.session.authenticated()) {
       this.refreshServerProducts();
     }
   }
 
-  clearFilters(): void {
-    this.filterSignal.set('');
-    if (this.session.authenticated()) {
-      this.refreshServerProducts();
-    }
+  private applyQuerySignals(query: CatalogListQuery): boolean {
+    const nextName = query.name === undefined ? this.filterSignal() : query.name.trim();
+    const nextPage = query.page ?? this.pageSignal();
+    const nextSize = query.size ?? this.sizeSignal();
+    const changed =
+      nextName !== this.filterSignal() ||
+      nextPage !== this.pageSignal() ||
+      nextSize !== this.sizeSignal();
+    this.filterSignal.set(nextName);
+    this.pageSignal.set(nextPage);
+    this.sizeSignal.set(nextSize);
+    return changed;
   }
 
   resumePending(): void {
@@ -83,18 +118,38 @@ export class Catalog {
       return of(known);
     }
 
-    return this.panelCatalog.list().pipe(
-      tap((products) => this.serverProductsSignal.set(products)),
-      map((products) => products.find((product) => product.id === id)),
-      catchError(() => of(undefined)),
-    );
+    return this.findServerProduct(id, 1);
   }
 
-  load(): void {
+  private findServerProduct(
+    id: string,
+    page: number,
+  ): Observable<CatalogProduct | undefined> {
+    return this.panelCatalog
+      .list({ page, size: CATALOG_MAX_PAGE_SIZE })
+      .pipe(
+        switchMap((result) => {
+          const found = result.items.find((product) => product.id === id);
+          if (found || page >= result.totalPages) {
+            return of(found);
+          }
+          return this.findServerProduct(id, page + 1);
+        }),
+        catchError(() => of(undefined)),
+      );
+  }
+
+  load(query?: CatalogListQuery): void {
+    if (query) {
+      this.applyQuerySignals(query);
+    }
     this.localProductsSignal.set(this.localCatalog.list());
 
     if (!this.session.authenticated()) {
+      this.serverSubscription?.unsubscribe();
       this.serverProductsSignal.set([]);
+      this.totalItemsSignal.set(0);
+      this.totalPagesSignal.set(0);
       return;
     }
 
@@ -104,17 +159,34 @@ export class Catalog {
   private refreshServerProducts(): void {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
-    this.panelCatalog.list(this.filterSignal()).subscribe({
-      next: (products) => {
-        this.serverProductsSignal.set(products);
+    this.serverSubscription?.unsubscribe();
+    this.serverSubscription = this.panelCatalog.list(this.listQuery()).subscribe({
+      next: (page) => {
+        this.applyServerPage(page);
         this.loadingSignal.set(false);
       },
       error: () => {
         this.serverProductsSignal.set([]);
+        this.totalItemsSignal.set(0);
+        this.totalPagesSignal.set(0);
         this.loadingSignal.set(false);
         this.errorSignal.set('No se pudieron cargar los productos de tu cuenta.');
       },
     });
+  }
+
+  private listQuery(): CatalogListQuery {
+    return {
+      name: this.filterSignal() || undefined,
+      page: this.pageSignal(),
+      size: this.sizeSignal(),
+    };
+  }
+
+  private applyServerPage(page: CatalogPage<CatalogProduct>): void {
+    this.serverProductsSignal.set(page.items);
+    this.totalItemsSignal.set(page.totalItems);
+    this.totalPagesSignal.set(page.totalPages);
   }
 
   save(product: EditableProduct): Observable<CatalogProduct> {
@@ -202,8 +274,8 @@ export class Catalog {
         }
         this.localProductsSignal.set(this.localCatalog.list());
       }),
-      switchMap(() => this.panelCatalog.list()),
-      tap((products) => this.serverProductsSignal.set(products)),
+      switchMap(() => this.panelCatalog.list(this.listQuery())),
+      tap((page) => this.applyServerPage(page)),
       map(() => undefined),
       catchError((error) => this.fail(error, { kind: 'publishCatalog' })),
     );
