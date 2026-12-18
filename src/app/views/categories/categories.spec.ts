@@ -101,41 +101,54 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
   };
 
-  const drag = (
-    action:
-      | 'startDrag'
-      | 'dragOver'
-      | 'dragLeave'
-      | 'drop',
-    category: Category,
-    draggedId = category.id,
-  ): DragEvent => {
-    const dataTransfer = {
-      effectAllowed: '',
-      dropEffect: '',
-      setData: vi.fn(),
-      getData: vi.fn(() => draggedId),
-    };
-    const event = {
-      preventDefault: vi.fn(),
-      dataTransfer,
-    } as unknown as DragEvent;
-    switch (action) {
-      case 'startDrag':
-        fixture.componentInstance.startDrag(event, category);
-        break;
-      case 'dragOver':
-        fixture.componentInstance.dragOver(event, category);
-        break;
-      case 'dragLeave':
-        fixture.componentInstance.dragLeave(category);
-        break;
-      case 'drop':
-        fixture.componentInstance.drop(event, category);
-        break;
+  const pointerDrag = (
+    from: Category,
+    to: Category,
+    pointerType: 'mouse' | 'touch' = 'mouse',
+  ): void => {
+    const fromNode = findNode(from.name);
+    const toNode = findNode(to.name);
+    if (!fromNode || !toNode) {
+      throw new Error('No se encontraron los nodos para arrastrar');
     }
-    fixture.detectChanges();
-    return event;
+    const originalElementFromPoint = document.elementFromPoint;
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: () => toNode,
+    });
+    const pointerDown = {
+      pointerType,
+      pointerId: 1,
+      button: 0,
+      clientX: 0,
+      clientY: 0,
+      target: fromNode,
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent;
+    const pointerMove = {
+      pointerId: 1,
+      clientX: 20,
+      clientY: 30,
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent;
+    const pointerUp = {
+      pointerId: 1,
+      clientX: 20,
+      clientY: 30,
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent;
+    try {
+      fixture.componentInstance.startDrag(pointerDown, from);
+      fixture.detectChanges();
+      fixture.componentInstance.onPointerMove(pointerMove);
+      fixture.componentInstance.onPointerUp(pointerUp);
+      fixture.detectChanges();
+    } finally {
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: originalElementFromPoint,
+      });
+    }
   };
 
   beforeEach(() => {
@@ -256,7 +269,7 @@ describe('CategoriesView', () => {
     expect(fixture.componentInstance.rows().map((row) => row.items.length)).toEqual([2, 2, 1]);
     const nodes = nodeElements();
     nodes.forEach((node) => {
-      expect(node.getAttribute('draggable')).toBe('true');
+      expect(node.getAttribute('data-category-id')).not.toBeNull();
     });
     expect(fixture.nativeElement.querySelectorAll('[aria-label="Editar categoría"]')).toHaveLength(5);
     expect(fixture.nativeElement.querySelectorAll('[aria-label="Eliminar categoría"]')).toHaveLength(5);
@@ -429,7 +442,6 @@ describe('CategoriesView', () => {
     expect(store.persist).not.toHaveBeenCalled();
     expect(findNode('Zapatos')).toBeDefined();
     expect(findNode('Mates')).toBeUndefined();
-    expect(text()).toContain('Tenés cambios locales.');
     expect(findButton('Guardar categorías').disabled).toBe(false);
   });
 
@@ -476,51 +488,150 @@ describe('CategoriesView', () => {
     expect(findButton('Guardar categorías').disabled).toBe(true);
   });
 
-  it('reorders categories locally through drag handlers without calling the backend', async () => {
+  it.each(['mouse', 'touch'] as const)(
+    'reorders categories locally through %s pointer drag without calling the backend',
+    async (pointerType) => {
+      categoriesSignal.set([
+        { id: 'c1', name: 'Mates', order: 1 },
+        { id: 'c2', name: 'Termos', order: 2 },
+        { id: 'c3', name: 'Juguetes', order: 3 },
+      ]);
+      await configure();
+      const [first, , third] = categoriesSignal();
+
+      pointerDrag(first, third, pointerType);
+
+      expect(fixture.componentInstance.draftCategories().map((category) => category.name)).toEqual([
+        'Termos',
+        'Juguetes',
+        'Mates',
+      ]);
+      expect(fixture.componentInstance.draftCategories().map((category) => category.order)).toEqual([
+        1, 2, 3,
+      ]);
+      expect(store.persist).not.toHaveBeenCalled();
+      expect(findButton('Guardar categorías').disabled).toBe(false);
+    },
+  );
+
+  it('moves the dragged card with the pointer and highlights the drop target', async () => {
     categoriesSignal.set([
       { id: 'c1', name: 'Mates', order: 1 },
       { id: 'c2', name: 'Termos', order: 2 },
-      { id: 'c3', name: 'Juguetes', order: 3 },
     ]);
     await configure();
-    const [first, , third] = categoriesSignal();
+    const [first, second] = categoriesSignal();
+    const fromNode = findNode('Mates') as HTMLElement;
+    const toNode = findNode('Termos') as HTMLElement;
+    const originalElementFromPoint = document.elementFromPoint;
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: () => toNode,
+    });
 
-    drag('startDrag', first);
-    drag('dragOver', third);
-    drag('drop', third);
-    fixture.componentInstance.endDrag();
-    fixture.detectChanges();
+    try {
+      fixture.componentInstance.startDrag(
+        {
+          pointerType: 'mouse',
+          pointerId: 5,
+          button: 0,
+          clientX: 10,
+          clientY: 10,
+          target: fromNode,
+          preventDefault: vi.fn(),
+        } as unknown as PointerEvent,
+        first,
+      );
+      fixture.detectChanges();
+      expect(fromNode.classList).toContain('pointer-events-none');
 
-    expect(fixture.componentInstance.draftCategories().map((category) => category.name)).toEqual([
-      'Termos',
-      'Juguetes',
-      'Mates',
-    ]);
-    expect(fixture.componentInstance.draftCategories().map((category) => category.order)).toEqual([
-      1, 2, 3,
-    ]);
-    expect(store.persist).not.toHaveBeenCalled();
-    expect(text()).toContain('Tenés cambios locales.');
+      fixture.componentInstance.onPointerMove({
+        pointerId: 5,
+        clientX: 35,
+        clientY: 45,
+        preventDefault: vi.fn(),
+      } as unknown as PointerEvent);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.dragOffset()).toEqual({ x: 25, y: 35 });
+      expect(fromNode.style.transform).toBe('translate(25px, 35px) scale(1.03)');
+      expect(toNode.classList).toContain('ring-accent');
+      expect(fixture.componentInstance.dragOverId()).toBe(second.id);
+
+      fixture.componentInstance.onPointerUp({
+        pointerId: 5,
+        clientX: 35,
+        clientY: 45,
+        preventDefault: vi.fn(),
+      } as unknown as PointerEvent);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.dragOffset()).toEqual({ x: 0, y: 0 });
+    } finally {
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: originalElementFromPoint,
+      });
+    }
   });
 
-  it('ignores drops on the same category or without a dragged category', async () => {
+  it('ignores pointer drags on the same category, without an active drag or from controls', async () => {
     categoriesSignal.set([
       { id: 'c1', name: 'Mates', order: 1 },
       { id: 'c2', name: 'Termos', order: 2 },
     ]);
     await configure();
-    const first = categoriesSignal()[0];
+    const [first, second] = categoriesSignal();
 
-    drag('drop', first);
-    drag('startDrag', first);
-    drag('dragOver', first);
-    drag('dragLeave', first);
-    drag('drop', first);
-
+    pointerDrag(first, first);
     expect(fixture.componentInstance.draftCategories().map((category) => category.name)).toEqual([
       'Mates',
       'Termos',
     ]);
+
+    fixture.componentInstance.onPointerUp({
+      pointerId: 99,
+      clientX: 0,
+      clientY: 0,
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent);
+    fixture.componentInstance.onPointerMove({
+      pointerId: 99,
+      clientX: 0,
+      clientY: 0,
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent);
+    fixture.componentInstance.onPointerCancel({
+      pointerId: 99,
+    } as unknown as PointerEvent);
+    fixture.componentInstance.endDrag();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftCategories().map((category) => category.name)).toEqual([
+      'Mates',
+      'Termos',
+    ]);
+
+    const node = findNode('Mates') as HTMLElement;
+    const startFromButton = {
+      pointerType: 'touch',
+      pointerId: 2,
+      button: 0,
+      target: { closest: () => ({}) },
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent;
+    fixture.componentInstance.startDrag(startFromButton, first);
+    expect(fixture.componentInstance.draggedId()).toBeNull();
+
+    fixture.componentInstance.startDrag(
+      {
+        pointerType: 'mouse',
+        pointerId: 3,
+        button: 2,
+        target: node,
+        preventDefault: vi.fn(),
+      } as unknown as PointerEvent,
+      second,
+    );
+    expect(fixture.componentInstance.draggedId()).toBeNull();
   });
 
   it('saves reordered and renamed categories in one request', async () => {

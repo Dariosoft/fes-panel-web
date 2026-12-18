@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  HostListener,
   OnInit,
   computed,
   inject,
@@ -105,6 +106,9 @@ export class CategoriesView implements OnInit {
   readonly pendingDelete = signal<Category | null>(null);
   readonly draggedId = signal<string | null>(null);
   readonly dragOverId = signal<string | null>(null);
+  readonly dragOffset = signal({ x: 0, y: 0 });
+  private dragPointerId: number | null = null;
+  private dragStartPoint: { x: number; y: number } | null = null;
 
   readonly categoryNameMaxLength = CATEGORY_NAME_MAX_LENGTH;
   readonly columns = signal(2);
@@ -376,50 +380,81 @@ export class CategoriesView implements OnInit {
     return this.dragOverId() === category.id;
   }
 
-  startDrag(event: DragEvent, category: Category): void {
+  startDrag(event: PointerEvent, category: Category): void {
     if (this.isEditing(category)) {
-      event.preventDefault();
       return;
     }
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, input, textarea, select, a, label')) {
+      return;
+    }
+    event.preventDefault();
+    this.dragPointerId = event.pointerId;
+    this.dragStartPoint = { x: event.clientX, y: event.clientY };
+    this.dragOffset.set({ x: 0, y: 0 });
     this.draggedId.set(category.id);
-    this.successNotice.set(null);
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', category.id);
-    }
-  }
-
-  dragOver(event: DragEvent, category: Category): void {
-    if (!this.draggedId() || this.draggedId() === category.id) {
-      return;
-    }
-    event.preventDefault();
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'move';
-    }
-    this.dragOverId.set(category.id);
-  }
-
-  dragLeave(category: Category): void {
-    if (this.dragOverId() === category.id) {
-      this.dragOverId.set(null);
-    }
-  }
-
-  drop(event: DragEvent, target: Category): void {
-    event.preventDefault();
-    const draggedId = this.draggedId() ?? event.dataTransfer?.getData('text/plain') ?? null;
     this.dragOverId.set(null);
-    this.draggedId.set(null);
-    if (!draggedId || draggedId === target.id) {
+    this.successNotice.set(null);
+  }
+
+  @HostListener('document:pointermove', ['$event'])
+  onPointerMove(event: PointerEvent): void {
+    if (this.dragPointerId === null || event.pointerId !== this.dragPointerId) {
       return;
     }
-    this.moveCategory(draggedId, target.id);
+    event.preventDefault();
+    if (this.dragStartPoint !== null) {
+      this.dragOffset.set({
+        x: event.clientX - this.dragStartPoint.x,
+        y: event.clientY - this.dragStartPoint.y,
+      });
+    }
+    const targetId = this.categoryIdAtPoint(event.clientX, event.clientY);
+    this.dragOverId.set(
+      targetId !== null && targetId !== this.draggedId() ? targetId : null,
+    );
+  }
+
+  @HostListener('document:pointerup', ['$event'])
+  onPointerUp(event: PointerEvent): void {
+    if (this.dragPointerId === null || event.pointerId !== this.dragPointerId) {
+      return;
+    }
+    event.preventDefault();
+    const draggedId = this.draggedId();
+    const targetId =
+      this.dragOverId() ?? this.categoryIdAtPoint(event.clientX, event.clientY);
+    this.endDrag();
+    if (draggedId !== null && targetId !== null && draggedId !== targetId) {
+      this.moveCategory(draggedId, targetId);
+    }
+  }
+
+  @HostListener('document:pointercancel', ['$event'])
+  onPointerCancel(event: PointerEvent): void {
+    if (event.pointerId === this.dragPointerId) {
+      this.endDrag();
+    }
   }
 
   endDrag(): void {
+    this.dragPointerId = null;
+    this.dragStartPoint = null;
+    this.dragOffset.set({ x: 0, y: 0 });
     this.draggedId.set(null);
     this.dragOverId.set(null);
+  }
+
+  private categoryIdAtPoint(clientX: number, clientY: number): string | null {
+    if (typeof document === 'undefined' || typeof document.elementFromPoint !== 'function') {
+      return null;
+    }
+    const element = document.elementFromPoint(clientX, clientY);
+    const node = element?.closest<HTMLElement>('[data-category-id]');
+    return node?.dataset['categoryId'] ?? null;
   }
 
   moveCategory(draggedId: string, targetId: string): void {

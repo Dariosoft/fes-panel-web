@@ -77,12 +77,6 @@
         </div>
       </form>
 
-      @if (isDirty()) {
-        <p class="text-xs text-muted-foreground" role="status">
-          Tenés cambios locales. Guardá las categorías para confirmarlos.
-        </p>
-      }
-
       @if (successNotice()) {
         <p
           class="rounded-md border border-accent bg-card px-3 py-2 text-sm text-foreground"
@@ -192,22 +186,25 @@
 
       <ng-template #categoryNode let-category>
         <div
-          class="flex min-w-0 flex-col gap-2 rounded-xl border-2 px-3 py-2 text-center shadow-lg transition-[opacity,box-shadow,background-color,border-color] duration-200 ease-out"
+          class="relative flex min-w-0 touch-none flex-col gap-2 rounded-xl border-2 px-3 py-2 text-center shadow-lg transition-[opacity,box-shadow,background-color,border-color] duration-200 ease-out will-change-transform"
           [class.ring-2]="isDragOver(category) || isEditing(category)"
           [class.ring-accent]="isDragOver(category) || isEditing(category)"
-          [class.opacity-50]="isDragging(category)"
+          [class.z-30]="isDragging(category)"
+          [class.pointer-events-none]="isDragging(category)"
+          [class.opacity-70]="isDragging(category)"
           [class.cursor-grabbing]="isDragging(category)"
           [class.cursor-grab]="!isDragging(category) && !isEditing(category)"
           [style.background-color]="categoryBackground(category)"
           [style.border-color]="categoryBorder(category)"
           [style.color]="categoryTextColor(category)"
+          [style.transform]="
+            isDragging(category)
+              ? 'translate(' + dragOffset().x + 'px, ' + dragOffset().y + 'px) scale(1.03)'
+              : null
+          "
           [attr.aria-label]="'Categoría ' + category.name"
-          [attr.draggable]="isEditing(category) ? null : 'true'"
-          (dragstart)="startDrag($event, category)"
-          (dragover)="dragOver($event, category)"
-          (dragleave)="dragLeave(category)"
-          (drop)="drop($event, category)"
-          (dragend)="endDrag()"
+          [attr.data-category-id]="category.id"
+          (pointerdown)="startDrag($event, category)"
         >
           <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
             @if (isEditing(category)) {
