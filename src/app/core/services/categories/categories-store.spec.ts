@@ -90,15 +90,15 @@ describe('CategoriesStore', () => {
 
     store
       .saveOrder([
-        { id: 'c2', name: '  Termos  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
-        { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456' },
+        { id: 'c2', name: '  Termos  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
+        { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456', backgroundColorEnabled: true, borderColorEnabled: true },
       ])
       .subscribe((result) => (saved = result));
     expect(store.saving()).toBe(true);
 
     store
       .saveOrder([
-        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
       ])
       .subscribe();
 
@@ -112,6 +112,8 @@ describe('CategoriesStore', () => {
         order: 1,
         backgroundColor: '#ffffff',
         borderColor: '#d9d3cd',
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
       },
       {
         id: 'c1',
@@ -119,11 +121,13 @@ describe('CategoriesStore', () => {
         order: 2,
         backgroundColor: '#f8f6f3',
         borderColor: '#123456',
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
       },
     ]);
     const response = [
-      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
-      { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456' },
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: 'c1', name: 'Mates', order: 2, backgroundColor: '#f8f6f3', borderColor: '#123456', backgroundColorEnabled: true, borderColorEnabled: true },
     ];
     request.flush(response);
 
@@ -137,7 +141,7 @@ describe('CategoriesStore', () => {
 
     store
       .saveOrder([
-        { id: null, name: '  Nueva  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+        { id: null, name: '  Nueva  ', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
       ])
       .subscribe();
 
@@ -149,10 +153,12 @@ describe('CategoriesStore', () => {
         order: 1,
         backgroundColor: '#ffffff',
         borderColor: '#d9d3cd',
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
       },
     ]);
     request.flush([
-      { id: 'c3', name: 'Nueva', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: 'c3', name: 'Nueva', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
   });
 
@@ -162,7 +168,7 @@ describe('CategoriesStore', () => {
 
     store
       .saveOrder([
-        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+        { id: 'c1', name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
       ])
       .subscribe({ error: () => (failed = true) });
     httpTesting.expectOne(`${baseUrl}/order`).flush('error', {

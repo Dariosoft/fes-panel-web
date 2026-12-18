@@ -4,6 +4,8 @@ export interface Category {
   order?: number;
   backgroundColor?: string | null;
   borderColor?: string | null;
+  backgroundColorEnabled?: boolean;
+  borderColorEnabled?: boolean;
 }
 
 export interface CategoryOrderItem {
@@ -12,4 +14,6 @@ export interface CategoryOrderItem {
   order: number;
   backgroundColor: string | null;
   borderColor: string | null;
+  backgroundColorEnabled: boolean;
+  borderColorEnabled: boolean;
 }

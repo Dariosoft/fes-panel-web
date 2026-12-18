@@ -198,6 +198,8 @@ describe('CategoriesView', () => {
           order: category.order,
           backgroundColor: category.backgroundColor,
           borderColor: category.borderColor,
+          backgroundColorEnabled: category.backgroundColorEnabled,
+          borderColorEnabled: category.borderColorEnabled,
         }));
         categoriesSignal.set(saved);
         return of(saved);
@@ -310,13 +312,21 @@ describe('CategoriesView', () => {
     expect(shopLoad).toHaveBeenCalled();
     const node = findNode('Mates') as HTMLElement;
     const backgroundInput = fixture.nativeElement.querySelector(
-      'input[aria-label="Color fondo de Mates"]',
+      'input[aria-label="Fondo de Mates"]',
     ) as HTMLInputElement;
     const borderInput = fixture.nativeElement.querySelector(
-      'input[aria-label="Color marco de Mates"]',
+      'input[aria-label="Marcos de Mates"]',
+    ) as HTMLInputElement;
+    const backgroundCheckbox = fixture.nativeElement.querySelector(
+      'input[aria-label="Usar fondo de Mates"]',
+    ) as HTMLInputElement;
+    const borderCheckbox = fixture.nativeElement.querySelector(
+      'input[aria-label="Usar marcos de Mates"]',
     ) as HTMLInputElement;
     expect(backgroundInput.value).toBe('#ffffff');
     expect(borderInput.value).toBe('#123456');
+    expect(backgroundCheckbox.checked).toBe(true);
+    expect(borderCheckbox.checked).toBe(true);
     expect(node.style.backgroundColor).toBe('rgb(255, 255, 255)');
     expect(node.style.borderColor).toBe('rgb(18, 52, 86)');
 
@@ -332,16 +342,70 @@ describe('CategoriesView', () => {
     expect(node.style.borderColor).toBe('rgb(101, 67, 33)');
     expect(findButton('Guardar categorías').disabled).toBe(false);
 
+    backgroundCheckbox.checked = false;
+    backgroundCheckbox.dispatchEvent(new Event('change'));
+    borderCheckbox.checked = false;
+    borderCheckbox.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draftCategories()[0].backgroundColorEnabled).toBe(false);
+    expect(fixture.componentInstance.draftCategories()[0].borderColorEnabled).toBe(false);
+    expect(backgroundInput.disabled).toBe(true);
+    expect(borderInput.disabled).toBe(true);
+    expect(backgroundInput.value).toBe('#efece8');
+    expect(borderInput.value).toBe('#efece8');
+    expect(node.style.backgroundColor).toBe('rgb(239, 236, 232)');
+    expect(node.style.borderColor).toBe('rgb(239, 236, 232)');
+
     findButton('Restaurar colores').click();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.draftCategories()[0].backgroundColor).toBe('#ffffff');
     expect(fixture.componentInstance.draftCategories()[0].borderColor).toBe('#123456');
+    expect(fixture.componentInstance.draftCategories()[0].backgroundColorEnabled).toBe(true);
+    expect(fixture.componentInstance.draftCategories()[0].borderColorEnabled).toBe(true);
+    expect(backgroundInput.disabled).toBe(false);
+    expect(borderInput.disabled).toBe(false);
     expect(backgroundInput.value).toBe('#ffffff');
     expect(borderInput.value).toBe('#123456');
     expect(node.style.backgroundColor).toBe('rgb(255, 255, 255)');
     expect(node.style.borderColor).toBe('rgb(18, 52, 86)');
     expect(findButton('Guardar categorías').disabled).toBe(true);
+  });
+
+  it('saves stored colors together with their disabled flags', async () => {
+    categoriesSignal.set([
+      {
+        id: 'c1',
+        name: 'Mates',
+        order: 1,
+        backgroundColor: '#123456',
+        borderColor: '#654321',
+      },
+    ]);
+    await configure();
+
+    const borderCheckbox = fixture.nativeElement.querySelector(
+      'input[aria-label="Usar marcos de Mates"]',
+    ) as HTMLInputElement;
+    borderCheckbox.checked = false;
+    borderCheckbox.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    findButton('Guardar categorías').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(store.saveOrder).toHaveBeenCalledWith([
+      {
+        id: 'c1',
+        name: 'Mates',
+        order: 1,
+        backgroundColor: '#123456',
+        borderColor: '#654321',
+        backgroundColorEnabled: true,
+        borderColorEnabled: false,
+      },
+    ]);
   });
 
   it('uses three columns on large screens keeping the left-to-right order', async () => {
@@ -515,8 +579,8 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
 
     expect(store.saveOrder).toHaveBeenCalledWith([
-      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
-      { id: 'c1', name: 'Ofertas', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: 'c1', name: 'Ofertas', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
     expect(text()).toContain('Categorías guardadas correctamente.');
     expect(findButton('Guardar categorías').disabled).toBe(true);
@@ -613,8 +677,8 @@ describe('CategoriesView', () => {
     await fixture.whenStable();
 
     expect(store.saveOrder).toHaveBeenCalledWith([
-      { id: null, name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
-      { id: null, name: 'Termos', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: null, name: 'Mates', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: null, name: 'Termos', order: 2, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
   });
 
@@ -674,7 +738,7 @@ describe('CategoriesView', () => {
     await fixture.whenStable();
 
     expect(store.saveOrder).toHaveBeenCalledWith([
-      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd' },
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#ffffff', borderColor: '#d9d3cd', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
   });
 

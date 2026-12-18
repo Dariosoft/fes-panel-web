@@ -301,27 +301,43 @@
           <div class="border-t border-current opacity-20" aria-hidden="true"></div>
 
           <div class="flex w-full flex-col gap-1.5">
-            <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-              <label class="inline-flex items-center gap-1 text-[11px] font-medium">
-                <span>Color fondo</span>
+            <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+              <div class="inline-flex items-center gap-1 text-[11px] font-medium">
+                <input
+                  type="checkbox"
+                  [checked]="categoryBackgroundEnabled(category)"
+                  [attr.aria-label]="'Usar fondo de ' + category.name"
+                  class="size-4 cursor-pointer accent-[#22c55e]"
+                  (change)="updateCategoryColorEnabled(category, 'backgroundColor', $event)"
+                />
+                <span>Fondo</span>
                 <input
                   type="color"
                   [value]="categoryBackground(category)"
-                  [attr.aria-label]="'Color fondo de ' + category.name"
-                  class="h-6 w-8 cursor-pointer rounded border border-current bg-transparent p-0"
+                  [disabled]="!categoryBackgroundEnabled(category)"
+                  [attr.aria-label]="'Fondo de ' + category.name"
+                  class="h-6 w-8 cursor-pointer rounded border border-current bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40"
                   (input)="updateCategoryColor(category, 'backgroundColor', $event)"
                 />
-              </label>
-              <label class="inline-flex items-center gap-1 text-[11px] font-medium">
-                <span>Color marco</span>
+              </div>
+              <div class="inline-flex items-center gap-1 text-[11px] font-medium">
+                <input
+                  type="checkbox"
+                  [checked]="categoryBorderEnabled(category)"
+                  [attr.aria-label]="'Usar marcos de ' + category.name"
+                  class="size-4 cursor-pointer accent-[#22c55e]"
+                  (change)="updateCategoryColorEnabled(category, 'borderColor', $event)"
+                />
+                <span>Marcos</span>
                 <input
                   type="color"
                   [value]="categoryBorder(category)"
-                  [attr.aria-label]="'Color marco de ' + category.name"
-                  class="h-6 w-8 cursor-pointer rounded border border-current bg-transparent p-0"
+                  [disabled]="!categoryBorderEnabled(category)"
+                  [attr.aria-label]="'Marcos de ' + category.name"
+                  class="h-6 w-8 cursor-pointer rounded border border-current bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40"
                   (input)="updateCategoryColor(category, 'borderColor', $event)"
                 />
-              </label>
+              </div>
             </div>
             <button
               type="button"

@@ -114,6 +114,8 @@ export class CategoriesStore {
       order: category.order,
       backgroundColor: category.backgroundColor,
       borderColor: category.borderColor,
+      backgroundColorEnabled: category.backgroundColorEnabled,
+      borderColorEnabled: category.borderColorEnabled,
     }));
     this.savingSignal.set(true);
 

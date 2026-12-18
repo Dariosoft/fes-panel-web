@@ -59,8 +59,10 @@ function categoryNameValidator(control: AbstractControl<string>): ValidationErro
 
 const LOCAL_CATEGORY_ID_PREFIX = 'local-';
 const DEFAULT_CATEGORY_BACKGROUND = '#ffffff';
+const DEFAULT_APP_BACKGROUND = '#efece8';
 
 type CategoryColorField = 'backgroundColor' | 'borderColor';
+type CategoryColorEnabledField = 'backgroundColorEnabled' | 'borderColorEnabled';
 
 interface CategoryGraphRow {
   index: number;
@@ -144,6 +146,8 @@ export class CategoriesView implements OnInit {
           !original ||
           category.id !== original.id ||
           normalizeCategoryName(category.name) !== normalizeCategoryName(original.name) ||
+          this.categoryBackgroundEnabled(category) !== this.categoryBackgroundEnabled(original) ||
+          this.categoryBorderEnabled(category) !== this.categoryBorderEnabled(original) ||
           normalizeColor(this.categoryBackground(category)) !==
             normalizeColor(this.categoryBackground(original)) ||
           normalizeColor(this.categoryBorder(category)) !==
@@ -200,12 +204,32 @@ export class CategoriesView implements OnInit {
     }
   }
 
-  categoryBackground(category: Category): string {
+  categoryBackgroundEnabled(category: Category): boolean {
+    return category.backgroundColorEnabled ?? true;
+  }
+
+  categoryBorderEnabled(category: Category): boolean {
+    return category.borderColorEnabled ?? true;
+  }
+
+  storedBackground(category: Category): string {
     return category.backgroundColor ?? DEFAULT_CATEGORY_BACKGROUND;
   }
 
-  categoryBorder(category: Category): string {
+  storedBorder(category: Category): string {
     return category.borderColor ?? this.defaultBorderColor();
+  }
+
+  categoryBackground(category: Category): string {
+    return this.categoryBackgroundEnabled(category)
+      ? this.storedBackground(category)
+      : DEFAULT_APP_BACKGROUND;
+  }
+
+  categoryBorder(category: Category): string {
+    return this.categoryBorderEnabled(category)
+      ? this.storedBorder(category)
+      : DEFAULT_APP_BACKGROUND;
   }
 
   categoryTextColor(category: Category): string {
@@ -223,6 +247,22 @@ export class CategoriesView implements OnInit {
     this.actionError.set(null);
   }
 
+  updateCategoryColorEnabled(
+    category: Category,
+    field: CategoryColorField,
+    event: Event,
+  ): void {
+    const enabledField = this.enabledField(field);
+    const enabled = (event.target as HTMLInputElement).checked;
+    this.draftCategories.update((categories) =>
+      categories.map((candidate) =>
+        candidate.id === category.id ? { ...candidate, [enabledField]: enabled } : candidate,
+      ),
+    );
+    this.successNotice.set(null);
+    this.actionError.set(null);
+  }
+
   restoreCategoryColors(category: Category): void {
     this.draftCategories.update((categories) =>
       categories.map((candidate) =>
@@ -231,6 +271,8 @@ export class CategoriesView implements OnInit {
               ...candidate,
               backgroundColor: DEFAULT_CATEGORY_BACKGROUND,
               borderColor: this.defaultBorderColor(),
+              backgroundColorEnabled: true,
+              borderColorEnabled: true,
             }
           : candidate,
       ),
@@ -275,6 +317,8 @@ export class CategoriesView implements OnInit {
         order: categories.length + 1,
         backgroundColor: DEFAULT_CATEGORY_BACKGROUND,
         borderColor: this.defaultBorderColor(),
+        backgroundColorEnabled: true,
+        borderColorEnabled: true,
       },
     ]);
     this.successNotice.set('Categoría agregada. Guardá los cambios para confirmarla.');
@@ -404,8 +448,10 @@ export class CategoriesView implements OnInit {
       id: category.id.startsWith(LOCAL_CATEGORY_ID_PREFIX) ? null : category.id,
       name: normalizeCategoryName(category.name),
       order: index + 1,
-      backgroundColor: this.categoryBackground(category),
-      borderColor: this.categoryBorder(category),
+      backgroundColor: this.storedBackground(category),
+      borderColor: this.storedBorder(category),
+      backgroundColorEnabled: this.categoryBackgroundEnabled(category),
+      borderColorEnabled: this.categoryBorderEnabled(category),
     }));
 
     this.store.saveOrder(payload).subscribe({
@@ -450,5 +496,9 @@ export class CategoriesView implements OnInit {
   private nextLocalCategoryId(): string {
     this.localCategorySequence += 1;
     return `${LOCAL_CATEGORY_ID_PREFIX}${this.localCategorySequence}`;
+  }
+
+  private enabledField(field: CategoryColorField): CategoryColorEnabledField {
+    return field === 'backgroundColor' ? 'backgroundColorEnabled' : 'borderColorEnabled';
   }
 }
