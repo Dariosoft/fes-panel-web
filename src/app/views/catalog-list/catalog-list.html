@@ -33,6 +33,7 @@
       <input
         id="catalog-search"
         type="search"
+        maxlength="100"
         [value]="filterDraft()"
         (input)="onFilterInput($event)"
         (keydown.enter)="applyFilters()"
@@ -58,6 +59,37 @@
     >
       <lucide-icon [img]="clearIcon" [size]="18" aria-hidden="true" />
     </button>
+  </div>
+
+  <div
+    class="relative z-30 flex flex-col gap-2 rounded-md border border-white/20 bg-card/80 p-3 backdrop-blur-md sm:flex-row sm:items-end sm:justify-between sm:gap-4"
+  >
+    <div
+      class="flex flex-row items-center justify-between gap-3 sm:w-56 sm:flex-col sm:items-start sm:justify-start sm:gap-1"
+    >
+      <label
+        for="catalog-page-size"
+        class="min-w-0 text-sm font-medium text-foreground sm:whitespace-nowrap"
+      >
+        Productos por página
+      </label>
+      <div class="w-24 shrink-0 sm:w-full">
+        <app-select
+          controlId="catalog-page-size"
+          [options]="pageSizeOptions"
+          [ngModel]="pageSizeValue()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onPageSizeChange($event)"
+        />
+      </div>
+    </div>
+
+    <app-catalog-pagination
+      class="min-w-0 sm:flex-1"
+      [page]="page()"
+      [totalPages]="totalPages()"
+      (pageSelected)="selectPage($event)"
+    />
   </div>
 
   @if (savedNotice()) {

@@ -5,6 +5,7 @@ import { environment } from '../../../../environments/environment';
 import { CATALOG_STORAGE_KEYS } from '../../constants/catalog-storage-keys';
 import { PRODUCT_ORIGIN } from '../../constants/product-origin';
 import { PRODUCT_STAGE } from '../../constants/product-stage';
+import { CatalogPage } from '../../models/catalog-page';
 import { CatalogProduct } from '../../models/catalog-product';
 import { Session } from '../session/session';
 import { Catalog } from './catalog';
@@ -18,6 +19,15 @@ describe('Catalog', () => {
   let enterWithGoogle: ReturnType<typeof vi.fn>;
 
   const productsUrl = `${environment.apiBaseUrl}/panel/catalog/products`;
+  const listUrl = (query = 'page=1&size=24'): string => `${productsUrl}?${query}`;
+  const pageOf = <T>(items: T[], overrides: Partial<CatalogPage<T>> = {}): CatalogPage<T> => ({
+    items,
+    page: 1,
+    size: 24,
+    totalItems: items.length,
+    totalPages: items.length > 0 ? 1 : 0,
+    ...overrides,
+  });
 
   const buildProduct = (
     overrides: Partial<CatalogProduct> & { ownerAccountId?: string | null },
@@ -79,10 +89,12 @@ describe('Catalog', () => {
     );
 
     catalog.load();
-    httpTesting.expectOne(productsUrl).flush([
-      buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.draft }),
-      buildProduct({ id: 'server-2', stage: PRODUCT_STAGE.published }),
-    ]);
+    httpTesting.expectOne(listUrl()).flush(
+      pageOf([
+        buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.draft }),
+        buildProduct({ id: 'server-2', stage: PRODUCT_STAGE.published }),
+      ]),
+    );
 
     expect(catalog.localGroup()).toHaveLength(1);
     expect(catalog.accountGroup()).toHaveLength(2);
@@ -92,10 +104,12 @@ describe('Catalog', () => {
     authenticated = true;
 
     catalog.load();
-    httpTesting.expectOne(productsUrl).flush([
-      buildProduct({ id: 'old', createdAt: '2026-09-01T12:00:00.000Z' }),
-      buildProduct({ id: 'new', createdAt: '2026-10-01T12:00:00.000Z' }),
-    ]);
+    httpTesting.expectOne(listUrl()).flush(
+      pageOf([
+        buildProduct({ id: 'old', createdAt: '2026-09-01T12:00:00.000Z' }),
+        buildProduct({ id: 'new', createdAt: '2026-10-01T12:00:00.000Z' }),
+      ]),
+    );
 
     expect(catalog.accountGroup().map((product) => product.id)).toEqual(['new', 'old']);
   });
@@ -104,18 +118,46 @@ describe('Catalog', () => {
     authenticated = true;
 
     catalog.load();
-    httpTesting.expectOne(productsUrl).flush([
-      buildProduct({ id: 'mate', name: 'Mate' }),
-      buildProduct({ id: 'termo', name: 'Termo' }),
-    ]);
+    httpTesting.expectOne(listUrl()).flush(
+      pageOf([
+        buildProduct({ id: 'mate', name: 'Mate' }),
+        buildProduct({ id: 'termo', name: 'Termo' }),
+      ]),
+    );
 
-    catalog.applyFilter('mat');
+    catalog.setQuery({ name: 'mat', page: 1 });
 
     httpTesting
-      .expectOne(`${productsUrl}?name=mat`)
-      .flush([buildProduct({ id: 'mate', name: 'Mate' })]);
+      .expectOne(listUrl('name=mat&page=1&size=24'))
+      .flush(pageOf([buildProduct({ id: 'mate', name: 'Mate' })]));
 
     expect(catalog.accountGroup().map((product) => product.id)).toEqual(['mate']);
+  });
+
+  it('requests the selected page and size and stores pagination metadata', () => {
+    authenticated = true;
+
+    catalog.load();
+    httpTesting.expectOne(listUrl()).flush(
+      pageOf([buildProduct({ id: 'server-1' })], { totalItems: 60, totalPages: 3 }),
+    );
+
+    catalog.setQuery({ page: 2, size: 48 });
+
+    httpTesting.expectOne(listUrl('page=2&size=48')).flush(
+      pageOf([buildProduct({ id: 'server-2' })], {
+        page: 2,
+        size: 48,
+        totalItems: 60,
+        totalPages: 2,
+      }),
+    );
+
+    expect(catalog.page()).toBe(2);
+    expect(catalog.size()).toBe(48);
+    expect(catalog.totalItems()).toBe(60);
+    expect(catalog.totalPages()).toBe(2);
+    expect(catalog.accountGroup().map((product) => product.id)).toEqual(['server-2']);
   });
 
   it('saves locally without touching the network when there is no session', () => {
@@ -151,8 +193,8 @@ describe('Catalog', () => {
     authenticated = true;
     catalog.load();
     httpTesting
-      .expectOne(productsUrl)
-      .flush([buildProduct({ id: 'server-1', name: 'Mate' })]);
+      .expectOne(listUrl())
+      .flush(pageOf([buildProduct({ id: 'server-1', name: 'Mate' })]));
 
     catalog
       .save({ id: 'server-1', name: 'Mate imperial', price: 1800, currency: 'ARS', description: null, images: [] })
@@ -172,7 +214,7 @@ describe('Catalog', () => {
       buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false }),
     );
     catalog.load();
-    httpTesting.expectOne(productsUrl).flush([]);
+    httpTesting.expectOne(listUrl()).flush(pageOf([]));
 
     catalog
       .save({ id: 'local-1', name: 'Mate editado', price: 900, currency: 'ARS', description: null, images: [] })
@@ -185,7 +227,7 @@ describe('Catalog', () => {
     authenticated = true;
 
     catalog.load();
-    httpTesting.expectOne(productsUrl).flush('error', { status: 503, statusText: 'Unavailable' });
+    httpTesting.expectOne(listUrl()).flush('error', { status: 503, statusText: 'Unavailable' });
 
     expect(catalog.accountGroup()).toHaveLength(0);
     expect(catalog.error()).toBe('No se pudieron cargar los productos de tu cuenta.');
@@ -196,8 +238,8 @@ describe('Catalog', () => {
     authenticated = true;
     catalog.load();
     httpTesting
-      .expectOne(productsUrl)
-      .flush([buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.draft })]);
+      .expectOne(listUrl())
+      .flush(pageOf([buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.draft })]));
 
     catalog.publish(catalog.accountGroup()[0]).subscribe();
 
@@ -215,7 +257,7 @@ describe('Catalog', () => {
       buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false }),
     );
     catalog.load();
-    httpTesting.expectOne(productsUrl).flush([]);
+    httpTesting.expectOne(listUrl()).flush(pageOf([]));
 
     catalog.publish(catalog.localGroup()[0]).subscribe();
 
@@ -236,8 +278,8 @@ describe('Catalog', () => {
     authenticated = true;
     catalog.load();
     httpTesting
-      .expectOne(productsUrl)
-      .flush([buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.published })]);
+      .expectOne(listUrl())
+      .flush(pageOf([buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.published })]));
 
     catalog.unpublish(catalog.accountGroup()[0]).subscribe();
 
@@ -252,11 +294,13 @@ describe('Catalog', () => {
     authenticated = true;
     catalog.load();
     httpTesting
-      .expectOne(productsUrl)
-      .flush([
-        buildProduct({ id: 'server-1' }),
-        buildProduct({ id: 'server-2', name: 'Termo' }),
-      ]);
+      .expectOne(listUrl())
+      .flush(
+        pageOf([
+          buildProduct({ id: 'server-1' }),
+          buildProduct({ id: 'server-2', name: 'Termo' }),
+        ]),
+      );
 
     catalog.remove(catalog.accountGroup().find((product) => product.id === 'server-1')!).subscribe();
 
@@ -285,8 +329,8 @@ describe('Catalog', () => {
     );
     catalog.load();
     httpTesting
-      .expectOne(productsUrl)
-      .flush([buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.draft })]);
+      .expectOne(listUrl())
+      .flush(pageOf([buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.draft })]));
 
     catalog.publishCatalog().subscribe();
 
@@ -296,11 +340,13 @@ describe('Catalog', () => {
     publishRequest.flush({ published: 2 });
 
     httpTesting
-      .expectOne(productsUrl)
-      .flush([
-        buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.published }),
-        buildProduct({ id: 'server-2', stage: PRODUCT_STAGE.published }),
-      ]);
+      .expectOne(listUrl())
+      .flush(
+        pageOf([
+          buildProduct({ id: 'server-1', stage: PRODUCT_STAGE.published }),
+          buildProduct({ id: 'server-2', stage: PRODUCT_STAGE.published }),
+        ]),
+      );
 
     expect(catalog.localGroup()).toHaveLength(0);
     expect(catalog.accountGroup().every((product) => product.stage === PRODUCT_STAGE.published)).toBe(
@@ -327,7 +373,7 @@ describe('Catalog', () => {
     expect(retry.request.method).toBe('POST');
     retry.flush(buildProduct({ id: 'server-9' }));
 
-    httpTesting.expectOne(productsUrl).flush([]);
+    httpTesting.expectOne(listUrl()).flush(pageOf([]));
 
     expect(sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation)).toBeNull();
   });
@@ -359,7 +405,7 @@ describe('Catalog', () => {
     expect(retry.request.method).toBe('POST');
     expect((retry.request.body as FormData).get('categoryId')).toBe('category-1');
     retry.flush(buildProduct({ id: 'server-9', category: { id: 'category-1', name: 'Mates' } }));
-    httpTesting.expectOne(productsUrl).flush([]);
+    httpTesting.expectOne(listUrl()).flush(pageOf([]));
 
     expect(sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation)).toBeNull();
   });
@@ -387,7 +433,7 @@ describe('Catalog', () => {
     expect(retry.request.method).toBe('PUT');
     expect((retry.request.body as FormData).get('categoryName')).toBe('Nueva');
     retry.flush(buildProduct({ id: 'server-1', category: { id: 'category-1', name: 'Nueva' } }));
-    httpTesting.expectOne(productsUrl).flush([]);
+    httpTesting.expectOne(listUrl()).flush(pageOf([]));
 
     expect(sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation)).toBeNull();
   });
@@ -429,7 +475,7 @@ describe('Catalog', () => {
       }),
     );
     catalog.load();
-    httpTesting.expectOne(productsUrl).flush([]);
+    httpTesting.expectOne(listUrl()).flush(pageOf([]));
 
     catalog.publish(catalog.localGroup()[0]).subscribe();
 

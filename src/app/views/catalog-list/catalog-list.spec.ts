@@ -7,7 +7,7 @@ import {
   convertToParamMap,
   provideRouter,
 } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { PRODUCT_ORIGIN } from '../../core/constants/product-origin';
 import { PRODUCT_STAGE } from '../../core/constants/product-stage';
 import { CatalogProduct } from '../../core/models/catalog-product';
@@ -18,7 +18,11 @@ import { CatalogListView } from './catalog-list';
 describe('CatalogListView', () => {
   let fixture: ComponentFixture<CatalogListView>;
   let authenticated: boolean;
-  let activatedRoute: { snapshot: { queryParamMap: ParamMap } };
+  let activatedRoute: {
+    snapshot: { queryParamMap: ParamMap };
+    queryParamMap: Observable<ParamMap>;
+  };
+  let queryParamMap: BehaviorSubject<ParamMap>;
 
   const buildProduct = (overrides: Partial<CatalogProduct>): CatalogProduct => ({
     id: 'product-1',
@@ -39,12 +43,14 @@ describe('CatalogListView', () => {
     loading: signal(false),
     error: signal<string | null>(null),
     filter: signal(''),
+    page: signal(1),
+    size: signal(24),
+    totalPages: signal(0),
     localGroup: signal<CatalogProduct[]>([]),
     accountGroup: signal<CatalogProduct[]>([]),
     canPublishCatalog: signal(false),
     load: vi.fn(),
-    applyFilter: vi.fn(),
-    clearFilters: vi.fn(),
+    setQuery: vi.fn(),
     publish: vi.fn(() => of(buildProduct({}))),
     unpublish: vi.fn(() => of(buildProduct({ stage: PRODUCT_STAGE.draft }))),
     remove: vi.fn(() => of(undefined)),
@@ -72,16 +78,22 @@ describe('CatalogListView', () => {
 
   beforeEach(() => {
     authenticated = false;
-    activatedRoute = { snapshot: { queryParamMap: convertToParamMap({}) } };
+    queryParamMap = new BehaviorSubject(convertToParamMap({}));
+    activatedRoute = {
+      snapshot: { queryParamMap: queryParamMap.value },
+      queryParamMap: queryParamMap.asObservable(),
+    };
     catalog.loading.set(false);
     catalog.error.set(null);
     catalog.filter.set('');
+    catalog.page.set(1);
+    catalog.size.set(24);
+    catalog.totalPages.set(0);
     catalog.localGroup.set([]);
     catalog.accountGroup.set([]);
     catalog.canPublishCatalog.set(false);
     catalog.load.mockClear();
-    catalog.applyFilter.mockClear();
-    catalog.clearFilters.mockClear();
+    catalog.setQuery.mockClear();
     catalog.publish.mockClear();
     catalog.unpublish.mockClear();
     catalog.remove.mockClear();
@@ -265,18 +277,23 @@ describe('CatalogListView', () => {
       buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false }),
     ]);
     await createView();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     const input = fixture.nativeElement.querySelector('#catalog-search') as HTMLInputElement;
     input.value = 'mat';
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
 
-    expect(catalog.applyFilter).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
 
     findButton('Aplicar filtros').click();
     await fixture.whenStable();
 
-    expect(catalog.applyFilter).toHaveBeenCalledWith('mat');
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { name: 'mat', page: 1, size: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
   });
 
   it('clears every filter through the button', async () => {
@@ -284,11 +301,97 @@ describe('CatalogListView', () => {
       buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false }),
     ]);
     await createView();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     findButton('Eliminar filtros').click();
     await fixture.whenStable();
 
-    expect(catalog.clearFilters).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { name: null, page: 1, size: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+  });
+
+  it('syncs the catalog query when the URL changes', async () => {
+    await createView();
+    catalog.setQuery.mockClear();
+
+    queryParamMap.next(convertToParamMap({ name: 'mate', page: '2', size: '48' }));
+    await fixture.whenStable();
+
+    expect(catalog.setQuery).toHaveBeenCalledWith({ name: 'mate', page: 2, size: 48 });
+    const input = fixture.nativeElement.querySelector('#catalog-search') as HTMLInputElement;
+    expect(input.value).toBe('mate');
+  });
+
+  it('canonicalizes invalid pagination query params in the URL', async () => {
+    queryParamMap.next(convertToParamMap({ page: 'abc', size: '500' }));
+    activatedRoute.snapshot = { queryParamMap: queryParamMap.value };
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    await createView();
+
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { name: null, page: 1, size: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  it('renders pagination and navigates when selecting a page or size', async () => {
+    authenticated = true;
+    catalog.accountGroup.set([buildProduct({ id: 'server-1' })]);
+    catalog.page.set(2);
+    catalog.size.set(48);
+    catalog.totalPages.set(3);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    await createView();
+
+    expect(fixture.nativeElement.textContent).toContain('Página 2 de 3');
+    const combobox = fixture.nativeElement.querySelector(
+      'button[role="combobox"]',
+    ) as HTMLButtonElement;
+    expect(combobox.textContent?.trim()).toContain('48');
+
+    findButton('Página 3').click();
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { name: null, page: 3, size: 48 },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+
+    combobox.click();
+    await fixture.whenStable();
+    const option = (
+      Array.from(fixture.nativeElement.querySelectorAll('[role="option"]')) as HTMLElement[]
+    ).find((element) => element.textContent?.trim() === '72') as HTMLElement;
+    option.click();
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { name: null, page: 1, size: 72 },
+      queryParamsHandling: 'merge',
+      replaceUrl: false,
+    });
+  });
+
+  it('resets an out-of-range page to the first page', async () => {
+    authenticated = true;
+    catalog.page.set(4);
+    catalog.totalPages.set(2);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    await createView();
+
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { name: null, page: 1, size: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   });
 
   it('disables publish without a session', async () => {

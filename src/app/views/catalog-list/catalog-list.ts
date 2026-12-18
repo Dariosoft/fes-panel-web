@@ -1,6 +1,8 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ChevronDown,
   ChevronUp,
@@ -19,15 +21,26 @@ import {
   FloatingMenuItem,
 } from '../../core/components/floating-menu/floating-menu';
 import { Gallery } from '../../core/components/gallery/gallery';
+import { Select, SelectOption } from '../../core/components/select/select';
 import { StatusPill } from '../../core/components/status-pill/status-pill';
 import { PageHeaderContent } from '../../core/layouts/page-layout/page-header-slots';
 import { PageLayout } from '../../core/layouts/page-layout/page-layout';
+import {
+  CATALOG_PAGE_SIZE_OPTIONS,
+  normalizeCatalogSearchTerm,
+} from '../../core/constants/catalog-pagination';
 import { PRODUCT_ORIGIN } from '../../core/constants/product-origin';
 import { PRODUCT_STAGE } from '../../core/constants/product-stage';
 import { CatalogProduct } from '../../core/models/catalog-product';
 import { Catalog } from '../../core/services/catalog/catalog';
 import { Session } from '../../core/services/session/session';
+import {
+  buildCatalogQueryParams,
+  readCatalogSearch,
+  type CatalogSearchQuery,
+} from '../../core/utils/catalog-search';
 import { CatalogAction, CatalogActionKind } from 'src/app/core/models/catalog-action';
+import { CatalogPagination } from './components/catalog-pagination/catalog-pagination';
 
 const ACTION_TITLES: Record<CatalogActionKind, string> = {
   publish: 'Publicar producto',
@@ -60,9 +73,12 @@ interface CatalogProductGroup {
   imports: [
     NgClass,
     NgTemplateOutlet,
+    FormsModule,
     RouterLink,
     LucideAngularModule,
+    Select,
     StatusPill,
+    CatalogPagination,
     Gallery,
     PageLayout,
     PageHeaderContent,
@@ -77,11 +93,20 @@ export class CatalogListView implements OnInit {
   private readonly session = inject(Session);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly authenticated = this.session.authenticated;
   readonly loading = this.catalog.loading;
   readonly error = this.catalog.error;
   readonly filter = this.catalog.filter;
+  readonly page = this.catalog.page;
+  readonly size = this.catalog.size;
+  readonly totalPages = this.catalog.totalPages;
+  readonly pageSizeOptions: readonly SelectOption[] = CATALOG_PAGE_SIZE_OPTIONS.map((option) => ({
+    value: String(option),
+    label: String(option),
+  }));
+  readonly pageSizeValue = computed(() => String(this.size()));
   readonly filterDraft = signal('');
   readonly applyIcon = Funnel;
   readonly clearIcon = FunnelX;
@@ -114,6 +139,23 @@ export class CatalogListView implements OnInit {
   readonly actionError = signal<string | null>(null);
   readonly savedNotice = signal(false);
   readonly collapsedGroupKeys = signal<ReadonlySet<string>>(new Set());
+
+  constructor() {
+    effect(() => {
+      if (!this.authenticated() || this.loading() || this.error() !== null) {
+        return;
+      }
+      const totalPages = this.totalPages();
+      const page = this.page();
+      const isOutOfRange = totalPages === 0 ? page > 1 : page > totalPages;
+      if (isOutOfRange) {
+        this.navigateToSearch(
+          { name: this.catalog.filter(), page: 1, size: this.catalog.size() },
+          true,
+        );
+      }
+    });
+  }
 
   readonly hasLocalProducts = computed(() => this.catalog.localGroup().length > 0);
 
@@ -192,8 +234,51 @@ export class CatalogListView implements OnInit {
   });
 
   ngOnInit(): void {
-    this.catalog.load();
+    const initialSearch = readCatalogSearch(this.route.snapshot.queryParamMap);
+    this.filterDraft.set(initialSearch.name);
+    this.catalog.load({
+      name: initialSearch.name,
+      page: initialSearch.page,
+      size: initialSearch.size,
+    });
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const search = readCatalogSearch(params);
+        this.filterDraft.set(search.name);
+        this.catalog.setQuery({ name: search.name, page: search.page, size: search.size });
+        if (search.shouldCanonicalizeSearch) {
+          this.navigateToSearch(
+            { name: search.name, page: search.page, size: search.size },
+            true,
+          );
+        }
+      });
     this.showSavedNotice();
+  }
+
+  private navigateToSearch(query: CatalogSearchQuery, replaceUrl = false): void {
+    void this.router.navigate([], {
+      queryParams: buildCatalogQueryParams(query),
+      queryParamsHandling: 'merge',
+      replaceUrl,
+    });
+  }
+
+  onPageSizeChange(rawSize: string): void {
+    const size = Number(rawSize);
+    if (!Number.isSafeInteger(size) || size < 1) {
+      return;
+    }
+    this.navigateToSearch({ name: this.catalog.filter(), page: 1, size });
+  }
+
+  selectPage(page: number): void {
+    this.navigateToSearch({
+      name: this.catalog.filter(),
+      page,
+      size: this.catalog.size(),
+    });
   }
 
   private showSavedNotice(): void {
@@ -238,12 +323,13 @@ export class CatalogListView implements OnInit {
   }
 
   applyFilters(): void {
-    this.catalog.applyFilter(this.filterDraft());
+    const name = normalizeCatalogSearchTerm(this.filterDraft());
+    this.navigateToSearch({ name, page: 1, size: this.catalog.size() });
   }
 
   clearFilters(): void {
     this.filterDraft.set('');
-    this.catalog.clearFilters();
+    this.navigateToSearch({ name: '', page: 1, size: this.catalog.size() });
   }
 
   isDraft(product: CatalogProduct): boolean {

@@ -2,7 +2,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { CATALOG_SEARCH_PARAMS } from '../../constants/catalog-pagination';
 import { PRODUCT_ORIGIN } from '../../constants/product-origin';
+import { CatalogPage, CatalogListQuery } from '../../models/catalog-page';
 import { CatalogProduct, EditableProduct, ServerProduct } from '../../models/catalog-product';
 
 @Injectable({ providedIn: 'root' })
@@ -10,11 +12,32 @@ export class PanelCatalog {
   private readonly http = inject(HttpClient);
   private readonly catalogBaseUrl = `${environment.apiBaseUrl}/panel/catalog`;
 
-  list(name?: string): Observable<CatalogProduct[]> {
-    const params = name ? new HttpParams().set('name', name) : undefined;
+  list(query: CatalogListQuery = {}): Observable<CatalogPage<CatalogProduct>> {
+    let params = new HttpParams();
+    const name = query.name?.trim();
+    if (name) {
+      params = params.set(CATALOG_SEARCH_PARAMS.name, name);
+    }
+    if (query.page !== undefined) {
+      params = params.set(CATALOG_SEARCH_PARAMS.page, String(query.page));
+    }
+    if (query.size !== undefined) {
+      params = params.set(CATALOG_SEARCH_PARAMS.size, String(query.size));
+    }
     return this.http
-      .get<ServerProduct[]>(`${this.catalogBaseUrl}/products`, { withCredentials: true, params })
-      .pipe(map((products) => products.map((product) => this.toCatalogProduct(product))));
+      .get<CatalogPage<ServerProduct>>(`${this.catalogBaseUrl}/products`, {
+        withCredentials: true,
+        params,
+      })
+      .pipe(
+        map((page) => ({
+          items: page.items.map((product) => this.toCatalogProduct(product)),
+          page: page.page,
+          size: page.size,
+          totalItems: page.totalItems,
+          totalPages: page.totalPages,
+        })),
+      );
   }
 
   create(product: EditableProduct): Observable<CatalogProduct> {
