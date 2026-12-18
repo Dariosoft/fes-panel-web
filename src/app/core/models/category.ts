@@ -1,7 +1,8 @@
-export interface Category {
+import { OrderedNamed } from '../utils/string-names';
+
+export interface Category extends OrderedNamed {
   id: string;
   name: string;
-  order?: number;
   backgroundColor?: string | null;
   borderColor?: string | null;
   backgroundColorEnabled?: boolean;

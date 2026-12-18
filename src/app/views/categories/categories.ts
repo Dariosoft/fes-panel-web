@@ -37,22 +37,22 @@ import { Session } from '../../core/services/session/session';
 import { ShopStore } from '../../core/services/shop/shop-store';
 import { pickReadableText } from '../../core/utils/color-contrast';
 import {
-  categoryNamesEqual,
-  isBlankCategoryName,
-  isCategoryNameTooLong,
-  normalizeCategoryName,
-  sortCategoriesByOrder,
-} from '../../core/utils/category-name';
+  namesEqual,
+  isBlankName,
+  isNameTooLong,
+  normalizeName,
+  sortByOrder,
+} from '../../core/utils/string-names';
 
 function normalizeColor(color: string): string {
   return color.trim().toLowerCase();
 }
 
 function categoryNameValidator(control: AbstractControl<string>): ValidationErrors | null {
-  if (isBlankCategoryName(control.value ?? '')) {
+  if (isBlankName(control.value ?? '')) {
     return { blank: true };
   }
-  if (isCategoryNameTooLong(control.value ?? '')) {
+  if (isNameTooLong(control.value ?? '', CATEGORY_NAME_MAX_LENGTH)) {
     return { tooLong: true };
   }
   return null;
@@ -134,7 +134,7 @@ export class CategoriesView implements OnInit {
     viewChild<ElementRef<HTMLInputElement>>('createNameInput');
   private localCategorySequence = 0;
 
-  readonly savedCategories = computed(() => sortCategoriesByOrder(this.store.orderedCategories()));
+  readonly savedCategories = computed(() => sortByOrder(this.store.orderedCategories()));
   readonly draftCategories = linkedSignal<Category[]>(() => this.savedCategories());
   readonly defaultBorderColor = computed(
     () => this.shopStore.shop()?.theme.componentBorder ?? DEFAULT_SHOP_THEME.componentBorder,
@@ -149,7 +149,7 @@ export class CategoriesView implements OnInit {
         return (
           !original ||
           category.id !== original.id ||
-          normalizeCategoryName(category.name) !== normalizeCategoryName(original.name) ||
+          normalizeName(category.name) !== normalizeName(original.name) ||
           this.categoryBackgroundEnabled(category) !== this.categoryBackgroundEnabled(original) ||
           this.categoryBorderEnabled(category) !== this.categoryBorderEnabled(original) ||
           normalizeColor(this.categoryBackground(category)) !==
@@ -302,9 +302,9 @@ export class CategoriesView implements OnInit {
       return;
     }
 
-    const name = normalizeCategoryName(this.createForm.controls.name.value);
+    const name = normalizeName(this.createForm.controls.name.value);
     const existing = this.draftCategories().some((category) =>
-      categoryNamesEqual(category.name, name),
+      namesEqual(category.name, name),
     );
     this.createForm.reset({ name: '' });
 
@@ -350,10 +350,10 @@ export class CategoriesView implements OnInit {
       return;
     }
 
-    const name = normalizeCategoryName(this.editForm.controls.name.value);
+    const name = normalizeName(this.editForm.controls.name.value);
     const hasConflict = this.draftCategories().some(
       (candidate) =>
-        candidate.id !== category.id && categoryNamesEqual(candidate.name, name),
+        candidate.id !== category.id && namesEqual(candidate.name, name),
     );
     if (hasConflict) {
       this.editError.set('Ya tenés una categoría con ese nombre.');
@@ -481,7 +481,7 @@ export class CategoriesView implements OnInit {
     this.actionError.set(null);
     const payload: CategoryOrderItem[] = this.draftCategories().map((category, index) => ({
       id: category.id.startsWith(LOCAL_CATEGORY_ID_PREFIX) ? null : category.id,
-      name: normalizeCategoryName(category.name),
+      name: normalizeName(category.name),
       order: index + 1,
       backgroundColor: this.storedBackground(category),
       borderColor: this.storedBorder(category),

@@ -8,7 +8,7 @@ import { Shop } from '../../core/models/shop';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
 import { ShopStore } from '../../core/services/shop/shop-store';
-import { sortCategoriesByOrder } from '../../core/utils/category-name';
+import { sortByOrder } from '../../core/utils/string-names';
 import { CategoriesView } from './categories';
 
 describe('CategoriesView', () => {
@@ -166,8 +166,8 @@ describe('CategoriesView', () => {
     });
     shopLoad = vi.fn();
     store = {
-      sortedCategories: computed(() => sortCategoriesByOrder(categoriesSignal())),
-      orderedCategories: computed(() => sortCategoriesByOrder(categoriesSignal())),
+      sortedCategories: computed(() => sortByOrder(categoriesSignal())),
+      orderedCategories: computed(() => sortByOrder(categoriesSignal())),
       loading: loadingSignal.asReadonly(),
       loadError: loadErrorSignal.asReadonly(),
       saving: savingSignal.asReadonly(),

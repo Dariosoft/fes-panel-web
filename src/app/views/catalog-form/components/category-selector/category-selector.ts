@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { LucideAngularModule, X } from 'lucide-angular';
 import { Category } from '../../../../core/models/category';
-import { matchesCategoryName, sortCategoriesByName } from '../../../../core/utils/category-name';
+import { matchesName, sortByName } from '../../../../core/utils/string-names';
 
 @Component({
   selector: 'app-category-selector',
@@ -50,8 +50,8 @@ export class CategorySelector {
 
   readonly suggestions = computed(() => {
     const term = this.draftQuery();
-    return sortCategoriesByName(
-      this.categories().filter((category) => matchesCategoryName(category.name, term)),
+    return sortByName(
+      this.categories().filter((category) => matchesName(category.name, term)),
     );
   });
 

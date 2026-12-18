@@ -4,11 +4,11 @@ import { EMPTY, Observable, catchError, finalize, tap, throwError } from 'rxjs';
 import { Category, CategoryOrderItem } from '../../models/category';
 import { PendingCategoryOperation } from '../../models/pending-category-operation';
 import {
-  categoryNamesEqual,
-  normalizeCategoryName,
-  sortCategoriesByName,
-  sortCategoriesByOrder,
-} from '../../utils/category-name';
+  namesEqual,
+  normalizeName,
+  sortByName,
+  sortByOrder,
+} from '../../utils/string-names';
 import { Session } from '../session/session';
 import { CategoryRecovery } from './category-recovery';
 import { PanelCategories } from './panel-categories';
@@ -28,8 +28,8 @@ export class CategoriesStore {
   private readonly savingSignal = signal(false);
 
   readonly categories = this.categoriesSignal.asReadonly();
-  readonly sortedCategories = computed(() => sortCategoriesByName(this.categoriesSignal()));
-  readonly orderedCategories = computed(() => sortCategoriesByOrder(this.categoriesSignal()));
+  readonly sortedCategories = computed(() => sortByName(this.categoriesSignal()));
+  readonly orderedCategories = computed(() => sortByOrder(this.categoriesSignal()));
   readonly loading = this.loadingSignal.asReadonly();
   readonly loadError = this.loadErrorSignal.asReadonly();
   readonly saving = this.savingSignal.asReadonly();
@@ -68,7 +68,7 @@ export class CategoriesStore {
 
     const payload = categories.map((category) => ({
       id: category.id ?? null,
-      name: normalizeCategoryName(category.name),
+      name: normalizeName(category.name),
       order: category.order,
       backgroundColor: category.backgroundColor,
       borderColor: category.borderColor,
@@ -91,7 +91,7 @@ export class CategoriesStore {
       ...categories.filter(
         (candidate) =>
           candidate.id !== category.id &&
-          !categoryNamesEqual(candidate.name, category.name),
+          !namesEqual(candidate.name, category.name),
       ),
       category,
     ]);
