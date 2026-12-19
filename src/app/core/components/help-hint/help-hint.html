@@ -1,0 +1,28 @@
+<span class="relative inline-flex shrink-0 items-center">
+  <button
+    #trigger
+    type="button"
+    class="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-out hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+    [attr.aria-label]="label()"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="panelId"
+    [attr.aria-describedby]="open() ? panelId : null"
+    (click)="toggle()"
+  >
+    <lucide-icon [img]="icon()" [size]="16" aria-hidden="true" />
+  </button>
+
+  @if (open()) {
+    <span
+      #panel
+      [id]="panelId"
+      role="tooltip"
+      class="fixed z-40 max-h-[calc(100vh-1rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-md border border-border bg-card px-3 py-2 text-xs leading-5 text-card-foreground shadow-lg"
+      [class.invisible]="panelLeft() === null"
+      [style.left.px]="panelLeft()"
+      [style.top.px]="panelTop()"
+    >
+      {{ text() }}
+    </span>
+  }
+</span>

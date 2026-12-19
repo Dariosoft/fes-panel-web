@@ -24,6 +24,8 @@ describe('PanelShop', () => {
     theme,
     logoFile: null,
     removeLogo: false,
+    slug: 'mi-tienda',
+    publicId: null,
   };
 
   const readValue = (body: FormData, key: string): FormDataEntryValue | null => body.get(key);
@@ -54,7 +56,25 @@ describe('PanelShop', () => {
       description: 'Productos artesanales',
       theme: DEFAULT_SHOP_THEME,
       logoUrl: null,
+      slug: '',
+      publicId: null,
     });
+  });
+
+  it('maps slug and publicId from the server response', () => {
+    let result: Shop | null | undefined;
+    panelShop.get().subscribe((value) => (result = value));
+
+    const request = httpTesting.expectOne(shopUrl);
+    const server: ServerShop = {
+      name: 'Mi tienda',
+      slug: 'mi-tienda',
+      publicId: 'ab12',
+    };
+    request.flush(server);
+
+    expect(result?.slug).toBe('mi-tienda');
+    expect(result?.publicId).toBe('ab12');
   });
 
   it('maps flat colors and logo from the server response', () => {
@@ -122,6 +142,8 @@ describe('PanelShop', () => {
     expect(body instanceof FormData).toBe(true);
     expect(readValue(body, 'name')).toBe('Mi tienda');
     expect(readValue(body, 'description')).toBe('Productos artesanales');
+    expect(readValue(body, 'slug')).toBe('mi-tienda');
+    expect(readValue(body, 'publicId')).toBeNull();
     expect(readValue(body, 'headerBackground')).toBe('#101010');
     expect(readValue(body, 'headerBorder')).toBe('#202020');
     expect(readValue(body, 'primary')).toBe('#303030');
@@ -132,6 +154,34 @@ describe('PanelShop', () => {
 
     request.flush({ name: 'Mi tienda', description: 'Productos artesanales', ...theme });
     expect(result?.theme).toEqual(theme);
+  });
+
+  it('sends slug always and publicId only when the shop has one', () => {
+    let result: Shop | undefined;
+    panelShop
+      .save({ ...saveInput, slug: 'mi-tienda', publicId: 'ab12' })
+      .subscribe((value) => (result = value));
+
+    const request = httpTesting.expectOne(shopUrl);
+    const body = request.request.body as FormData;
+    expect(readValue(body, 'slug')).toBe('mi-tienda');
+    expect(readValue(body, 'publicId')).toBe('ab12');
+    expect(readValue(body, 'name')).toBe('Mi tienda');
+    expect(readValue(body, 'description')).toBe('Productos artesanales');
+
+    request.flush({ name: 'Mi tienda', slug: 'mi-tienda', publicId: 'ab12' });
+    expect(result?.slug).toBe('mi-tienda');
+    expect(result?.publicId).toBe('ab12');
+  });
+
+  it('only calls the panel shop boundary', () => {
+    panelShop.get().subscribe();
+    httpTesting.expectOne(shopUrl).flush({ name: 'Mi tienda' });
+
+    panelShop.save(saveInput).subscribe();
+    httpTesting.expectOne(shopUrl).flush({ name: 'Mi tienda' });
+
+    httpTesting.verify();
   });
 
   it('sends an empty description when it is null', () => {
