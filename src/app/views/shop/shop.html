@@ -81,6 +81,82 @@
               }
             </div>
 
+            <div class="grid min-w-0 grid-cols-2 items-start gap-3">
+              <div class="flex min-w-0 flex-col gap-2">
+                <div class="flex min-h-6 items-center gap-1">
+                  <label for="shop-slug" class="text-sm font-medium text-foreground">Slug</label>
+                  <app-help-hint [text]="slugHelpText" [label]="slugHelpLabel" />
+                </div>
+                <input
+                  id="shop-slug"
+                  type="text"
+                  formControlName="slug"
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  (input)="markSlugEdited()"
+                />
+              </div>
+
+              <div class="flex min-w-0 flex-col gap-2">
+                @if (publicId()) {
+                  <div class="flex min-h-6 items-center gap-1">
+                    <label for="shop-public-id" class="text-sm font-medium text-foreground">
+                      Id público
+                    </label>
+                    <app-help-hint [text]="publicIdHelpText" [label]="publicIdHelpLabel" />
+                  </div>
+                  <input
+                    id="shop-public-id"
+                    type="text"
+                    [value]="publicId()"
+                    readonly
+                    class="min-h-11 w-full min-w-0 rounded-md border border-border bg-muted px-3 text-sm text-muted-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  />
+                } @else {
+                  <div class="flex min-h-6 items-center gap-1">
+                    <p class="text-sm font-medium text-foreground">Id público</p>
+                    <app-help-hint [text]="publicIdHelpText" [label]="publicIdHelpLabel" />
+                  </div>
+                  <p
+                    class="flex min-h-11 min-w-0 items-center rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground"
+                  >
+                    Se asignará automáticamente al guardar tu tienda.
+                  </p>
+                }
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3 rounded-md border border-border bg-muted/40 p-3">
+              <div class="flex min-w-0 flex-1 flex-col gap-2">
+                <p class="text-sm font-medium text-foreground">URL de la tienda</p>
+                @if (publicUrlPreview(); as publicUrl) {
+                  <div role="status" aria-live="polite" class="flex min-w-0 flex-col gap-1">
+                    <code class="font-mono text-sm break-all text-foreground">{{ publicUrl }}</code>
+                    @if (publicIdPending()) {
+                      <p class="text-xs text-muted-foreground">
+                        El identificador público se asignará al guardar la tienda.
+                      </p>
+                    }
+                  </div>
+                } @else {
+                  <p role="status" aria-live="polite" class="text-sm text-muted-foreground">
+                    Ingresá un slug para ver la URL de la tienda.
+                  </p>
+                }
+              </div>
+              @if (publicUrlPreview()) {
+                <button
+                  type="button"
+                  aria-label="Copiar URL de la tienda"
+                  class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors duration-200 ease-out hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+                  (click)="copyPublicUrl()"
+                >
+                  <lucide-icon [img]="copyIcon" [size]="18" aria-hidden="true" />
+                </button>
+              }
+            </div>
+
             <div class="flex flex-col gap-2">
               <label for="shop-description" class="text-sm font-medium text-foreground">
                 Descripción <span class="text-muted-foreground">(opcional)</span>

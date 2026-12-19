@@ -11,4 +11,6 @@ export interface Shop {
   description: string | null;
   theme: ShopTheme;
   logoUrl: string | null;
+  slug: string;
+  publicId: string | null;
 }

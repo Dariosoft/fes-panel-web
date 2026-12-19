@@ -10,6 +10,14 @@ describe('environments', () => {
     expect(environment.apiBaseUrl).toBe(developmentEnvironment.apiBaseUrl);
   });
 
+  it('resolves the public storefront base URL without a trailing slash', () => {
+    expect(developmentEnvironment.storefrontBaseUrl).toBe(
+      'https://market.friendly-e-shop.duckdns.org',
+    );
+    expect(developmentEnvironment.storefrontBaseUrl.endsWith('/')).toBe(false);
+    expect(environment.storefrontBaseUrl).toBe(developmentEnvironment.storefrontBaseUrl);
+  });
+
   it('does not embed Google client credentials', () => {
     const serialized = JSON.stringify(developmentEnvironment);
     expect(serialized).not.toMatch(/GOOGLE_CLIENT/i);

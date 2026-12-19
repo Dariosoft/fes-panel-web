@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -11,6 +12,7 @@ import {
   ShopStore,
 } from '../../core/services/shop/shop-store';
 import { ToastService } from '../../core/services/toast/toast.service';
+import { environment } from '../../../environments/environment';
 import { ShopView } from './shop';
 
 describe('ShopView', () => {
@@ -47,6 +49,8 @@ describe('ShopView', () => {
     description: 'Productos artesanales',
     theme: DEFAULT_SHOP_THEME,
     logoUrl: null,
+    slug: 'mi-tienda',
+    publicId: 'ab12',
   };
 
   const configure = async (): Promise<void> => {
@@ -72,6 +76,14 @@ describe('ShopView', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+  };
+
+  const setInputValue = (selector: string, value: string): HTMLInputElement => {
+    const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    return input;
   };
 
   const findButton = (label: string): HTMLButtonElement => {
@@ -152,6 +164,278 @@ describe('ShopView', () => {
     );
     expect(fixture.nativeElement.querySelector('quill-editor')).not.toBeNull();
     expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('prefills the slug and publicId of an existing shop', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    expect(component.form.controls.slug.value).toBe('mi-tienda');
+    expect(component.publicId()).toBe('ab12');
+    expect(component.slugEdited()).toBe(true);
+
+    const slugInput = fixture.nativeElement.querySelector('#shop-slug') as HTMLInputElement;
+    const publicIdInput = fixture.nativeElement.querySelector(
+      '#shop-public-id',
+    ) as HTMLInputElement;
+    expect(slugInput.value).toBe('mi-tienda');
+    expect(publicIdInput.value).toBe('ab12');
+    expect(publicIdInput.readOnly).toBe(true);
+    expect(text()).toContain('Id público');
+  });
+
+  it('starts a new shop with an empty slug and no publicId', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+
+    expect(component.form.controls.slug.value).toBe('');
+    expect(component.publicId()).toBeNull();
+    expect(component.slugEdited()).toBe(false);
+    expect(component.publicIdPending()).toBe(false);
+    expect(text()).toContain('Se asignará automáticamente al guardar tu tienda.');
+  });
+
+  it('autogenerates the slug from the name of a new shop', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.name.setValue('Panadería Ñandú');
+    fixture.detectChanges();
+
+    expect(component.form.controls.slug.value).toBe('panaderia-nandu');
+    expect(component.slugEdited()).toBe(false);
+  });
+
+  it('stops autogenerating the slug after a manual edit', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.name.setValue('Mi tienda');
+    fixture.detectChanges();
+    expect(component.form.controls.slug.value).toBe('mi-tienda');
+
+    const slugInput = setInputValue('#shop-slug', 'slug-manual');
+    expect(slugInput.value).toBe('slug-manual');
+    expect(component.slugEdited()).toBe(true);
+
+    component.form.controls.name.setValue('Otro nombre');
+    fixture.detectChanges();
+
+    expect(component.form.controls.slug.value).toBe('slug-manual');
+  });
+
+  it('keeps the saved slug when renaming an existing shop', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.name.setValue('Nombre nuevo');
+    fixture.detectChanges();
+
+    expect(component.form.controls.slug.value).toBe('mi-tienda');
+    expect(component.slugEdited()).toBe(true);
+  });
+
+  it('keeps publicId out of the form controls', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    expect(Object.keys(component.form.controls)).not.toContain('publicId');
+    expect(fixture.nativeElement.querySelector('#shop-public-id')?.readOnly).toBe(true);
+  });
+
+  it('previews the full storefront URL with slug and publicId and updates live', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+    const status = fixture.nativeElement.querySelector(
+      '[role="status"]',
+    ) as HTMLElement | null;
+    const shopUrl = `${environment.storefrontBaseUrl}/shop/mi-tienda-ab12`;
+
+    expect(component.publicUrlPreview()).toBe(shopUrl);
+    expect(status?.textContent).toContain(shopUrl);
+    expect(text()).toContain('URL de la tienda');
+
+    component.form.controls.slug.setValue('nuevo-slug');
+    fixture.detectChanges();
+
+    const updatedUrl = `${environment.storefrontBaseUrl}/shop/nuevo-slug-ab12`;
+    expect(component.publicUrlPreview()).toBe(updatedUrl);
+    expect(status?.textContent).toContain(updatedUrl);
+    expect(store.save).not.toHaveBeenCalled();
+  });
+
+  it('shows a pending publicId notice in the preview for a new shop', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.name.setValue('Mi tienda');
+    fixture.detectChanges();
+
+    expect(component.publicIdPending()).toBe(true);
+    expect(component.publicUrlPreview()).toBe(
+      `${environment.storefrontBaseUrl}/shop/mi-tienda`,
+    );
+    expect(text()).toContain(`${environment.storefrontBaseUrl}/shop/mi-tienda`);
+    expect(text()).toContain('El identificador público se asignará al guardar la tienda.');
+  });
+
+  it('shows no complete public URL when the slug is empty', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+    const status = fixture.nativeElement.querySelector(
+      '[role="status"]',
+    ) as HTMLElement | null;
+
+    expect(component.publicUrlPreview()).toBeNull();
+    expect(status?.textContent).toContain(
+      'Ingresá un slug para ver la URL de la tienda.',
+    );
+    expect(status?.textContent).not.toContain('/shop/');
+  });
+
+  it('keeps the slug and publicId fields in the same row container', async () => {
+    shopSignal.set(shop);
+    await configure();
+
+    const slugInput = fixture.nativeElement.querySelector('#shop-slug') as HTMLInputElement;
+    const publicIdInput = fixture.nativeElement.querySelector(
+      '#shop-public-id',
+    ) as HTMLInputElement;
+    const row = slugInput.closest('.grid-cols-2');
+
+    expect(row).not.toBeNull();
+    expect(row?.contains(publicIdInput)).toBe(true);
+  });
+
+  it('shows the slug explanation when the help hint is opened', async () => {
+    shopSignal.set(shop);
+    await configure();
+
+    const hintButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Más información sobre el slug"]',
+    ) as HTMLButtonElement;
+    expect(hintButton).not.toBeNull();
+
+    hintButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tooltip = fixture.nativeElement.querySelector('[role="tooltip"]') as HTMLElement | null;
+    expect(tooltip?.textContent).toContain('El slug es el nombre corto');
+  });
+
+  it('removes the helper text below the slug and publicId inputs', async () => {
+    shopSignal.set(shop);
+    await configure();
+
+    expect(fixture.nativeElement.querySelector('#shop-slug-help')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#shop-public-id-help')).toBeNull();
+    expect(text()).not.toContain('Es el segmento legible de la URL de tu tienda.');
+    expect(text()).not.toContain('Se genera automáticamente y no se puede editar.');
+  });
+
+  it('shows the public id explanation when its help hint is opened', async () => {
+    shopSignal.set(shop);
+    await configure();
+
+    const hintButton = fixture.nativeElement.querySelector(
+      'button[aria-label="Más información sobre el id público"]',
+    ) as HTMLButtonElement;
+    expect(hintButton).not.toBeNull();
+
+    hintButton.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const tooltip = fixture.nativeElement.querySelector('[role="tooltip"]') as HTMLElement | null;
+    expect(tooltip?.textContent).toContain('Se genera automáticamente y no se puede editar.');
+  });
+
+  it('copies the full storefront URL from the copy button', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    try {
+      const copyButton = fixture.nativeElement.querySelector(
+        'button[aria-label="Copiar URL de la tienda"]',
+      ) as HTMLButtonElement;
+      expect(copyButton).not.toBeNull();
+
+      copyButton.click();
+      await Promise.resolve();
+      await fixture.whenStable();
+
+      expect(writeText).toHaveBeenCalledWith(
+        `${environment.storefrontBaseUrl}/shop/mi-tienda-ab12`,
+      );
+      expect(toastService.success).toHaveBeenCalledWith('Copiaste la URL de la tienda.');
+    } finally {
+      if (clipboardDescriptor) {
+        Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    }
+  });
+
+  it('shows an error toast when the clipboard copy fails', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const writeText = vi.fn().mockRejectedValue(new Error('clipboard denied'));
+    const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    try {
+      const copyButton = fixture.nativeElement.querySelector(
+        'button[aria-label="Copiar URL de la tienda"]',
+      ) as HTMLButtonElement;
+
+      copyButton.click();
+      await Promise.resolve();
+      await fixture.whenStable();
+
+      expect(toastService.error).toHaveBeenCalledWith(
+        'No pudimos copiar la URL. Copiala manualmente.',
+      );
+    } finally {
+      if (clipboardDescriptor) {
+        Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    }
+  });
+
+  it('does not show a broken links warning when editing an existing slug', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.slug.setValue('nuevo-slug');
+    fixture.detectChanges();
+
+    expect(text().toLowerCase()).not.toContain('enlaces rotos');
+    expect(text().toLowerCase()).not.toContain('advertencia');
   });
 
   it('renders the live preview with a session and reflects edits without saving', async () => {
@@ -405,6 +689,8 @@ describe('ShopView', () => {
       theme: DEFAULT_SHOP_THEME,
       logoFile: null,
       removeLogo: false,
+      slug: 'mi-tienda',
+      publicId: null,
     });
   });
 
@@ -422,6 +708,8 @@ describe('ShopView', () => {
       theme: DEFAULT_SHOP_THEME,
       logoFile: null,
       removeLogo: false,
+      slug: 'mi-tienda',
+      publicId: null,
     });
   });
 
@@ -448,6 +736,8 @@ describe('ShopView', () => {
       theme,
       logoFile: file,
       removeLogo: false,
+      slug: 'mi-tienda',
+      publicId: null,
     });
   });
 
@@ -546,6 +836,7 @@ describe('ShopView', () => {
     expect(component.form.getRawValue()).toEqual({
       name: 'Tienda editada',
       description: 'Cambio',
+      slug: 'mi-tienda',
       theme: DEFAULT_SHOP_THEME,
     });
     expect(toastService.error).toHaveBeenCalledWith(SHOP_SAVE_ERROR_MESSAGE);
@@ -668,5 +959,175 @@ describe('ShopView', () => {
 
     component.onDiscardConfirmed();
     await expect(first).resolves.toBe(true);
+  });
+
+  it('saves the normalized slug and current publicId of an existing shop', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.slug.setValue('  nuevo-slug  ');
+    component.save();
+
+    expect(store.save).toHaveBeenCalledWith(
+      expect.objectContaining({ slug: 'nuevo-slug', publicId: 'ab12' }),
+    );
+  });
+
+  it('sends the slug with a null publicId when creating a shop', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.name.setValue('Tienda nueva');
+    component.save();
+
+    expect(store.save).toHaveBeenCalledWith(
+      expect.objectContaining({ slug: 'tienda-nueva', publicId: null }),
+    );
+  });
+
+  it('shows the publicId returned after saving a new shop', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+    const savedShop: Shop = {
+      ...shop,
+      name: 'Tienda nueva',
+      slug: 'tienda-nueva',
+      publicId: 'xy99',
+    };
+    store.save = vi.fn(() => {
+      shopSignal.set(savedShop);
+      notFoundSignal.set(false);
+      savedSignal.set(true);
+      return of(savedShop);
+    });
+
+    component.form.controls.name.setValue('Tienda nueva');
+    component.save();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.publicId()).toBe('xy99');
+    expect(component.form.controls.slug.value).toBe('tienda-nueva');
+    expect(component.publicUrlPreview()).toBe(
+      `${environment.storefrontBaseUrl}/shop/tienda-nueva-xy99`,
+    );
+    expect(
+      (fixture.nativeElement.querySelector('#shop-public-id') as HTMLInputElement).value,
+    ).toBe('xy99');
+  });
+
+  it('keeps the slug and publicId when the save is rejected', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.slug.setValue('slug-rechazado');
+    store.save = vi.fn(() => throwError(() => new Error('slug reservado')));
+    component.save();
+
+    saveErrorSignal.set(SHOP_SAVE_ERROR_MESSAGE);
+    savingSignal.set(false);
+    fixture.detectChanges();
+
+    expect(component.form.controls.slug.value).toBe('slug-rechazado');
+    expect(component.publicId()).toBe('ab12');
+    expect(toastService.error).toHaveBeenCalledWith(SHOP_SAVE_ERROR_MESSAGE);
+    expect(SHOP_SAVE_ERROR_MESSAGE).toContain('Intentá');
+  });
+
+  it('shows the backend validation message in the toast when saving fails', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+    const backendMessage =
+      'El slug solo puede tener minúsculas, números y guiones simples de hasta 80 caracteres.';
+
+    component.form.controls.slug.setValue('slug con espacios');
+    store.save = vi.fn(() =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { error: 'VALIDATION_ERROR', message: backendMessage },
+          }),
+      ),
+    );
+    component.save();
+    fixture.detectChanges();
+
+    expect(toastService.error).toHaveBeenCalledWith(backendMessage);
+  });
+
+  it('marks unsaved changes when only the slug changes', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    expect(component.hasUnsavedChanges()).toBe(false);
+
+    component.form.controls.slug.setValue('otro-slug');
+    expect(component.hasUnsavedChanges()).toBe(true);
+  });
+
+  it('restores the saved slug when discarding changes', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.slug.setValue('slug-cambiado');
+    const decision = component.confirmDiscard() as Promise<boolean>;
+    expect(component.discardPromptOpen()).toBe(true);
+
+    component.onDiscardConfirmed();
+    await expect(decision).resolves.toBe(true);
+
+    expect(component.form.controls.slug.value).toBe('mi-tienda');
+    expect(component.publicId()).toBe('ab12');
+    expect(component.slugEdited()).toBe(true);
+    expect(component.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('keeps the edited slug when the discard is cancelled', async () => {
+    shopSignal.set(shop);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.slug.setValue('slug-cambiado');
+    const decision = component.confirmDiscard() as Promise<boolean>;
+
+    component.onDiscardCancelled();
+    await expect(decision).resolves.toBe(false);
+
+    expect(component.form.controls.slug.value).toBe('slug-cambiado');
+  });
+
+  it('does not render the slug, publicId or preview without a session', async () => {
+    authenticated = false;
+    await configure();
+
+    expect(fixture.nativeElement.querySelector('#shop-slug')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#shop-public-id')).toBeNull();
+    expect(text()).not.toContain('URL de la tienda');
+    expect(text()).not.toContain('Id público');
+  });
+
+  it('does not apply local domain validation to the slug', async () => {
+    notFoundSignal.set(true);
+    await configure();
+    const component = fixture.componentInstance;
+
+    component.form.controls.name.setValue('Mi tienda');
+    component.form.controls.slug.setValue('slug reservado!!');
+    expect(component.form.controls.slug.valid).toBe(true);
+
+    component.save();
+
+    expect(store.save).toHaveBeenCalledWith(
+      expect.objectContaining({ slug: 'slug reservado!!' }),
+    );
   });
 });

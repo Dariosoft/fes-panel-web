@@ -170,6 +170,8 @@ describe('CategoriesView', () => {
       description: null,
       theme: DEFAULT_SHOP_THEME,
       logoUrl: null,
+      slug: '',
+      publicId: null,
     });
     shopLoad = vi.fn();
     toastService = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
@@ -291,6 +293,8 @@ describe('CategoriesView', () => {
       description: null,
       theme: { ...DEFAULT_SHOP_THEME, componentBorder: '#123456' },
       logoUrl: null,
+      slug: '',
+      publicId: null,
     });
     categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
     await configure();
