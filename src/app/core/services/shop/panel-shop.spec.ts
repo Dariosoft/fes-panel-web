@@ -175,11 +175,15 @@ describe('PanelShop', () => {
   });
 
   it('only calls the panel shop boundary', () => {
-    panelShop.get().subscribe();
+    let loadedShop: Shop | null | undefined;
+    panelShop.get().subscribe((value) => (loadedShop = value));
     httpTesting.expectOne(shopUrl).flush({ name: 'Mi tienda' });
+    expect(loadedShop?.name).toBe('Mi tienda');
 
-    panelShop.save(saveInput).subscribe();
+    let savedShop: Shop | undefined;
+    panelShop.save(saveInput).subscribe((value) => (savedShop = value));
     httpTesting.expectOne(shopUrl).flush({ name: 'Mi tienda' });
+    expect(savedShop?.name).toBe('Mi tienda');
 
     httpTesting.verify();
   });
