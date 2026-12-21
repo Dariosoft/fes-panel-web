@@ -87,6 +87,21 @@ describe('Session', () => {
     expect(toastService.error).toHaveBeenCalledWith('No se pudo comprobar la sesión.');
   });
 
+  it('shows the backend message when session lookup fails', () => {
+    session.hydrate();
+    httpTesting.expectOne(sessionUrl).flush(
+      {
+        error: 'servicio_no_disponible',
+        message: 'El servicio de cuentas no está disponible. Inténtalo de nuevo más tarde.',
+      },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    expect(toastService.error).toHaveBeenCalledWith(
+      'El servicio de cuentas no está disponible. Inténtalo de nuevo más tarde.',
+    );
+  });
+
   it('forces anonymous UI and clears login_error from the URL', () => {
     router.url = '/?login_error=1';
 
@@ -142,6 +157,29 @@ describe('Session', () => {
     expect(session.profile()?.email).toBe('ada@example.com');
     expect(toastService.error).toHaveBeenCalledWith('No se pudo salir.');
     expect(externalNavigation.reload).not.toHaveBeenCalled();
+  });
+
+  it('shows the backend message when logout fails', () => {
+    session.hydrate();
+    httpTesting.expectOne(sessionUrl).flush({
+      authenticated: true,
+      id: 'user-1',
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+    });
+
+    session.logout();
+    httpTesting.expectOne(sessionUrl).flush(
+      {
+        error: 'servicio_no_disponible',
+        message: 'El servicio de cuentas no está disponible. Inténtalo de nuevo más tarde.',
+      },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    expect(toastService.error).toHaveBeenCalledWith(
+      'El servicio de cuentas no está disponible. Inténtalo de nuevo más tarde.',
+    );
   });
 
   it('navigates to panel Google login on enterWithGoogle', () => {

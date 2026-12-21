@@ -2,13 +2,16 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { CATALOG_STORAGE_KEYS } from '../../constants/catalog-storage-keys';
 import { PendingCatalogOperation } from '../../models/pending-catalog-operation';
+import { resolveBackendErrorMessage } from '../../utils/backend-error-message';
 import { Session } from '../session/session';
+import { ToastService } from '../toast/toast.service';
 
 export type ReplayCatalogOperation = (operation: PendingCatalogOperation) => Observable<unknown>;
 
 @Injectable({ providedIn: 'root' })
 export class CatalogRecovery {
   private readonly session = inject(Session);
+  private readonly toast = inject(ToastService);
 
   remember(operation: PendingCatalogOperation): void {
     sessionStorage.setItem(CATALOG_STORAGE_KEYS.pendingOperation, JSON.stringify(operation));
@@ -26,7 +29,15 @@ export class CatalogRecovery {
 
     replay(operation).subscribe({
       next: () => this.clear(),
-      error: () => this.clear(),
+      error: (error: unknown) => {
+        this.clear();
+        this.toast.error(
+          resolveBackendErrorMessage(
+            error,
+            'No pudimos completar la operación pendiente. Intentá de nuevo.',
+          ),
+        );
+      },
     });
   }
 

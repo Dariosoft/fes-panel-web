@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { timeout } from 'rxjs';
 import { SESSION_STATUS, SessionStatus } from '../../constants/session-status';
 import { AuthenticatedSessionProfile } from '../../models/session-profile';
+import { resolveBackendErrorMessage } from '../../utils/backend-error-message';
 import { ExternalNavigation } from '../navigation/external-navigation';
 import { ToastService } from '../toast/toast.service';
 import { PanelSession } from './panel-session';
@@ -43,10 +44,12 @@ export class Session {
           this.applyLoginErrorFromUrl();
           this.resolveHydrated();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.setAnonymous();
           if (!this.applyLoginErrorFromUrl()) {
-            this.toast.error('No se pudo comprobar la sesión.');
+            this.toast.error(
+              resolveBackendErrorMessage(error, 'No se pudo comprobar la sesión.'),
+            );
           }
           this.resolveHydrated();
         },
@@ -63,7 +66,8 @@ export class Session {
         this.setAnonymous();
         this.externalNavigation.reload();
       },
-      error: () => this.toast.error('No se pudo salir.'),
+      error: (error: unknown) =>
+        this.toast.error(resolveBackendErrorMessage(error, 'No se pudo salir.')),
     });
   }
 

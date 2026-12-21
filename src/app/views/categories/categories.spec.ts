@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Signal, WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -688,6 +689,28 @@ describe('CategoriesView', () => {
     expect(toastService.error).toHaveBeenCalledWith('No pudimos guardar las categorías. Intentá de nuevo.');
     expect(findNode('Zapatos')).toBeDefined();
     expect(findButton('Guardar categorías').disabled).toBe(false);
+  });
+
+  it('shows the backend message when saving categories fails', async () => {
+    categoriesSignal.set([{ id: 'c1', name: 'Mates', order: 1 }]);
+    store.persist = vi.fn(() =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { error: 'conflicto_de_categoria', message: 'Ya existe una categoría con ese nombre' },
+          }),
+      ),
+    );
+    await configure();
+
+    const category = categoriesSignal()[0];
+    fixture.componentInstance.requestEdit(category);
+    submitEdit(category, 'Zapatos');
+    findButton('Guardar categorías').click();
+    fixture.detectChanges();
+
+    expect(toastService.error).toHaveBeenCalledWith('Ya existe una categoría con ese nombre');
   });
 
   it('disables save while saving and allows local create and delete while dirty', async () => {

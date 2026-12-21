@@ -242,6 +242,20 @@ describe('CategoriesStore', () => {
     expect(store.sortedCategories()).toEqual([{ id: 'c1', name: 'Mates' }]);
   });
 
+  it('exposes the backend message when loading fails', () => {
+    store.load();
+    httpTesting.expectOne(baseUrl).flush(
+      {
+        error: 'no_autenticado',
+        message: 'Debes iniciar sesión para gestionar las categorías.',
+      },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+
+    expect(store.loadError()).toBe('Debes iniciar sesión para gestionar las categorías.');
+    expect(store.loading()).toBe(false);
+  });
+
   it('retries loading after an error', () => {
     store.load();
     httpTesting.expectOne(baseUrl).flush('error', { status: 503, statusText: 'Unavailable' });

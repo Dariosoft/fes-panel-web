@@ -2,13 +2,16 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { CATEGORY_STORAGE_KEYS } from '../../constants/category-storage-keys';
 import { PendingCategoryOperation } from '../../models/pending-category-operation';
+import { resolveBackendErrorMessage } from '../../utils/backend-error-message';
 import { Session } from '../session/session';
+import { ToastService } from '../toast/toast.service';
 
 export type ReplayCategoryOperation = (operation: PendingCategoryOperation) => Observable<unknown>;
 
 @Injectable({ providedIn: 'root' })
 export class CategoryRecovery {
   private readonly session = inject(Session);
+  private readonly toast = inject(ToastService);
 
   remember(operation: PendingCategoryOperation): void {
     sessionStorage.setItem(CATEGORY_STORAGE_KEYS.pendingOperation, JSON.stringify(operation));
@@ -26,7 +29,15 @@ export class CategoryRecovery {
 
     replay(operation).subscribe({
       next: () => this.clear(),
-      error: () => this.clear(),
+      error: (error: unknown) => {
+        this.clear();
+        this.toast.error(
+          resolveBackendErrorMessage(
+            error,
+            'No pudimos completar la operación pendiente. Intentá de nuevo.',
+          ),
+        );
+      },
     });
   }
 

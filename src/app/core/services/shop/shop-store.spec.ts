@@ -81,6 +81,24 @@ describe('ShopStore', () => {
     expect(store.shop()).toEqual(shop);
   });
 
+  it('exposes the backend message when loading fails', () => {
+    const backendMessage = 'El servicio de cuentas no está disponible. Inténtalo de nuevo más tarde.';
+    panelShop.get.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: { error: 'servicio_no_disponible', message: backendMessage },
+          }),
+      ),
+    );
+
+    store.load();
+
+    expect(store.loadError()).toBe(backendMessage);
+    expect(store.loading()).toBe(false);
+  });
+
   it('saves the shop and marks it as saved', () => {
     const response = new Subject<Shop>();
     panelShop.save.mockReturnValue(response.asObservable());

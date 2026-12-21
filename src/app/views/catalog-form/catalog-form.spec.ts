@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
@@ -182,6 +183,26 @@ describe('CatalogFormView', () => {
     expect(fixture.nativeElement.textContent).not.toContain('No encontramos el producto');
   });
 
+  it('shows the backend message when loading the product to edit fails', async () => {
+    catalog.getProduct = vi.fn(() =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: {
+              error: 'servicio_no_disponible',
+              message: 'El servicio de catálogo no está disponible. Inténtalo de nuevo más tarde.',
+            },
+          }),
+      ),
+    );
+    await configure('server-1', true);
+
+    expect(toastService.error).toHaveBeenCalledWith(
+      'El servicio de catálogo no está disponible. Inténtalo de nuevo más tarde.',
+    );
+  });
+
   it('prefills the product description when editing', async () => {
     catalog.getProduct = vi.fn(() =>
       of(buildProduct({ id: 'local-1', description: 'Mate de madera' })),
@@ -268,6 +289,25 @@ describe('CatalogFormView', () => {
     expect(toastService.error).toHaveBeenCalledWith(
       'No se pudo guardar el producto. Intentá nuevamente.',
     );
+  });
+
+  it('shows the backend message when saving the product fails', async () => {
+    catalog.save = vi.fn(() =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { error: 'conflicto_de_publicacion', message: 'El nombre del producto es obligatorio' },
+          }),
+      ),
+    );
+    await configure(null);
+
+    fixture.componentInstance.form.patchValue({ name: 'Mate', price: 1500 });
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    expect(toastService.error).toHaveBeenCalledWith('El nombre del producto es obligatorio');
   });
 
   it('hides the category selector and skips category loading without a session', async () => {

@@ -19,6 +19,7 @@ import { Catalog } from '../../core/services/catalog/catalog';
 import { CategoriesStore } from '../../core/services/categories/categories-store';
 import { Session } from '../../core/services/session/session';
 import { ToastService } from '../../core/services/toast/toast.service';
+import { resolveBackendErrorMessage } from '../../core/utils/backend-error-message';
 import { CategorySelector } from './components/category-selector/category-selector';
 
 @Component({
@@ -140,7 +141,10 @@ export class CatalogFormView implements OnInit {
         });
         this.loadCategoriesIfVisible();
       },
-      error: () => this.loadError.set('No se pudo cargar el producto.'),
+      error: (error: unknown) =>
+        this.loadError.set(
+          resolveBackendErrorMessage(error, 'No se pudo cargar el producto.'),
+        ),
     });
   }
 
@@ -213,9 +217,11 @@ export class CatalogFormView implements OnInit {
         }
         void this.router.navigate(['/catalog'], { queryParams: { guardado: 'producto' } });
       },
-      error: () => {
+      error: (error: unknown) => {
         this.saving.set(false);
-        this.toast.error('No se pudo guardar el producto. Intentá nuevamente.');
+        this.toast.error(
+          resolveBackendErrorMessage(error, 'No se pudo guardar el producto. Intentá nuevamente.'),
+        );
       },
     });
   }

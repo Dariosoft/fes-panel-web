@@ -37,6 +37,7 @@ import { CategoriesStore } from '../../core/services/categories/categories-store
 import { Session } from '../../core/services/session/session';
 import { ShopStore } from '../../core/services/shop/shop-store';
 import { ToastService } from '../../core/services/toast/toast.service';
+import { resolveBackendErrorMessage } from '../../core/utils/backend-error-message';
 import { pickReadableText } from '../../core/utils/color-contrast';
 import {
   namesEqual,
@@ -487,8 +488,13 @@ export class CategoriesView implements OnInit {
         this.cancelEdit();
         this.toast.success('Categorías guardadas correctamente.');
       },
-      error: () => {
-        this.toast.error('No pudimos guardar las categorías. Intentá de nuevo.');
+      error: (error: unknown) => {
+        this.toast.error(
+          resolveBackendErrorMessage(
+            error,
+            'No pudimos guardar las categorías. Intentá de nuevo.',
+          ),
+        );
       },
     });
   }

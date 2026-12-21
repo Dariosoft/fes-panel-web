@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
@@ -538,6 +539,35 @@ describe('CatalogListView', () => {
     await fixture.whenStable();
 
     expect(toastService.error).toHaveBeenCalledWith('No se pudo publicar el producto.');
+  });
+
+  it('shows the backend message when a confirmed action fails', async () => {
+    authenticated = true;
+    catalog.localGroup.set([
+      buildProduct({ id: 'local-1', origin: PRODUCT_ORIGIN.local, owned: false }),
+    ]);
+    catalog.publish.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 404,
+            error: {
+              error: 'producto_no_encontrado',
+              message: 'El producto no existe para la cuenta',
+            },
+          }),
+      ),
+    );
+    await createView();
+
+    findButton('Publicar').click();
+    await fixture.whenStable();
+
+    const dialogButtons = fixture.nativeElement.querySelectorAll('[role="dialog"] button');
+    (dialogButtons[dialogButtons.length - 1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(toastService.error).toHaveBeenCalledWith('El producto no existe para la cuenta');
   });
 
   it('ignores a confirmation without a pending action', async () => {

@@ -39,9 +39,9 @@ export class ShopStore {
         this.notFoundSignal.set(shop === null);
         this.loadingSignal.set(false);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.loadingSignal.set(false);
-        this.loadErrorSignal.set(SHOP_LOAD_ERROR_MESSAGE);
+        this.loadErrorSignal.set(resolveBackendErrorMessage(error, SHOP_LOAD_ERROR_MESSAGE));
       },
     });
   }
