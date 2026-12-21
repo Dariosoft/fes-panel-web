@@ -30,6 +30,7 @@ export interface EditableProduct {
   categoryId?: string;
   categoryName?: string;
   images: ImageItem[];
+  removeImageIds?: string[];
 }
 
 export interface ServerImageItem {

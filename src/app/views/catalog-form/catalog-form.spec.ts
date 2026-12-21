@@ -174,6 +174,33 @@ describe('CatalogFormView', () => {
     expect(fixture.componentInstance.maxImages()).toBe(10);
   });
 
+  it('sends the ids of the persisted images removed while editing', async () => {
+    catalog.getProduct = vi.fn(() =>
+      of(
+        buildProduct({
+          id: 'server-1',
+          origin: PRODUCT_ORIGIN.server,
+          owned: true,
+          images: [
+            { id: 'image-1', url: 'https://api/catalog/images/image-1' },
+            { id: 'image-2', url: 'https://api/catalog/images/image-2' },
+          ],
+        }),
+      ),
+    );
+    await configure('server-1', true);
+    fixture.componentInstance.images.set([
+      { id: 'image-2', url: 'https://api/catalog/images/image-2' },
+    ]);
+
+    fixture.componentInstance.submit();
+    await fixture.whenStable();
+
+    expect(catalog.save).toHaveBeenCalledWith(
+      expect.objectContaining({ removeImageIds: ['image-1'] }),
+    );
+  });
+
   it('shows an error toast when the product to edit does not exist', async () => {
     await configure('missing');
 

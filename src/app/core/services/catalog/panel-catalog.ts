@@ -123,6 +123,9 @@ export class PanelCatalog {
         formData.append('images', image.file, image.name ?? image.file.name);
       }
     }
+    for (const imageId of product.removeImageIds ?? []) {
+      formData.append('removeImageIds', imageId);
+    }
     return formData;
   }
 }

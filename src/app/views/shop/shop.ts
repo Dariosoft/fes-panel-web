@@ -35,7 +35,7 @@ interface ShopFormValue {
 }
 
 const LOGO_TYPE_ERROR = 'El logo debe ser un archivo PNG, JPG o WebP.';
-const LOGO_SIZE_ERROR = 'El logo no puede superar los 2 MB.';
+const LOGO_SIZE_ERROR = 'El logo no puede superar los 10 MB.';
 const HEX_COLOR_ERROR =
   'Usá un color hexadecimal de seis dígitos, por ejemplo #5b544e.';
 

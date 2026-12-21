@@ -246,6 +246,17 @@ describe('PanelCatalog', () => {
     expect(created?.category).toEqual({ id: 'category-9', name: 'Nueva' });
   });
 
+  it('sends removed image ids when updating a product', () => {
+    panelCatalog
+      .update({ ...editable, id: 'product-1', removeImageIds: ['image-1', 'image-2'] })
+      .subscribe();
+
+    const request = httpTesting.expectOne(`${baseUrl}/products/product-1`);
+    const body = request.request.body as FormData;
+    expect(body.getAll('removeImageIds')).toEqual(['image-1', 'image-2']);
+    request.flush({});
+  });
+
   it('updates products under the product path with credentials', () => {
     panelCatalog.update({ ...editable, id: 'product-1', categoryId: 'category-1' }).subscribe();
 

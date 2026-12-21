@@ -50,6 +50,7 @@ export class CatalogFormView implements OnInit {
   readonly saving = signal(false);
   readonly loadError = signal<string | null>(null);
   readonly images = signal<ImageItem[]>([]);
+  readonly initialServerImageIds = signal<string[]>([]);
   readonly localProduct = signal(false);
   readonly selectedCategory = signal<Category | null>(null);
   readonly categoryQuery = signal('');
@@ -69,7 +70,7 @@ export class CatalogFormView implements OnInit {
       return 'Este producto todavía es local. Publicalo para adjuntar hasta 10 imágenes.';
     }
     return this.authenticated()
-      ? 'Hasta 10 imágenes de 2 MB cada una.'
+      ? 'Hasta 10 imágenes de 10 MB cada una.'
       : 'Sin sesión podés adjuntar 1 imagen. Iniciá sesión para adjuntar hasta 10.';
   });
   readonly imageLimitExceededMessage = computed(() => {
@@ -128,6 +129,9 @@ export class CatalogFormView implements OnInit {
         this.productId = product.id;
         this.localProduct.set(product.origin === PRODUCT_ORIGIN.local || !product.owned);
         this.images.set(product.images);
+        this.initialServerImageIds.set(
+          product.images.filter((image) => Boolean(image.url)).map((image) => image.id),
+        );
         if (product.category && this.selectorVisible()) {
           this.selectedCategory.set(product.category);
           this.categoryQuery.set(product.category.name);
@@ -184,6 +188,8 @@ export class CatalogFormView implements OnInit {
 
     const value = this.form.getRawValue();
     const description = (value.description ?? '').trim();
+    const currentImageIds = new Set(this.images().map((image) => image.id));
+    const removeImageIds = this.initialServerImageIds().filter((id) => !currentImageIds.has(id));
     const product: EditableProduct = {
       id: this.productId,
       name: value.name ?? '',
@@ -192,6 +198,7 @@ export class CatalogFormView implements OnInit {
       stock: value.stock ?? undefined,
       description: description.length > 0 ? description : null,
       images: this.images(),
+      ...(removeImageIds.length > 0 ? { removeImageIds } : {}),
     };
 
     if (this.selectorVisible()) {

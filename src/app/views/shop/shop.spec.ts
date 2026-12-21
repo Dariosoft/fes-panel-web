@@ -606,7 +606,7 @@ describe('ShopView', () => {
     ).not.toBeNull();
   });
 
-  it('accepts a logo of exactly 2 MB and shows its preview before saving', async () => {
+  it('accepts a logo of exactly 10 MB and shows its preview before saving', async () => {
     notFoundSignal.set(true);
     await configure();
     const file = new File([new Uint8Array(SHOP_LOGO_MAX_BYTES)], 'logo.png', {
@@ -627,7 +627,7 @@ describe('ShopView', () => {
     expect(preview).not.toBeNull();
   });
 
-  it('rejects a logo bigger than 2 MB without keeping the selection', async () => {
+  it('rejects a logo bigger than 10 MB without keeping the selection', async () => {
     notFoundSignal.set(true);
     await configure();
     const file = new File([new Uint8Array(SHOP_LOGO_MAX_BYTES + 1)], 'logo.png', {
@@ -637,9 +637,9 @@ describe('ShopView', () => {
     await selectLogo(file);
 
     expect(fixture.componentInstance.pendingLogoFile()).toBeNull();
-    expect(fixture.componentInstance.logoError()).toContain('2 MB');
+    expect(fixture.componentInstance.logoError()).toContain('10 MB');
     expect(fixture.componentInstance.previewLogoUrl()).toBeNull();
-    expect(text()).toContain('El logo no puede superar los 2 MB.');
+    expect(text()).toContain('El logo no puede superar los 10 MB.');
   });
 
   it('rejects an unsupported logo format with a Spanish message', async () => {
