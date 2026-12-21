@@ -1,10 +1,12 @@
 import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { LucideAngularModule, Trash2 } from 'lucide-angular';
+import { Copy, LucideAngularModule, Trash2 } from 'lucide-angular';
 import { QuillEditorComponent, type QuillModules } from 'ngx-quill';
 import { map, startWith } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { ConfirmDialog } from '../../core/components/confirm-dialog/confirm-dialog';
+import { HelpHint } from '../../core/components/help-hint/help-hint';
 import {
   SHOP_LOGO_ACCEPTED_TYPES,
   SHOP_LOGO_MAX_BYTES,
@@ -20,12 +22,15 @@ import { Shop, ShopTheme } from '../../core/models/shop';
 import { Session } from '../../core/services/session/session';
 import { SHOP_SAVE_ERROR_MESSAGE, ShopStore } from '../../core/services/shop/shop-store';
 import { ToastService } from '../../core/services/toast/toast.service';
+import { resolveBackendErrorMessage } from '../../core/utils/backend-error-message';
+import { shopPublicPath, slugifyShopName } from '../../core/utils/shop-slug';
 import { ShopPreview } from './components/shop-preview/shop-preview';
 import { hexColorValidator, shopNameValidator } from './shop-form.validators';
 
 interface ShopFormValue {
   name: string | null;
   description: string | null;
+  slug: string | null;
   theme: ShopTheme;
 }
 
@@ -39,6 +44,8 @@ const EMPTY_SHOP: Shop = {
   description: null,
   theme: DEFAULT_SHOP_THEME,
   logoUrl: null,
+  slug: '',
+  publicId: null,
 };
 
 function normalizeTheme(theme: ShopTheme): ShopTheme {
@@ -75,6 +82,8 @@ function normalizeShop(value: Partial<ShopFormValue> | null): Shop {
     description: normalizeDescription(value?.description),
     theme: normalizeTheme(value?.theme ?? DEFAULT_SHOP_THEME),
     logoUrl: null,
+    slug: (value?.slug ?? '').trim(),
+    publicId: null,
   };
 }
 
@@ -85,6 +94,7 @@ function sameShop(left: Shop | null, right: Shop | null): boolean {
   return (
     leftShop.name === rightShop.name &&
     leftShop.description === rightShop.description &&
+    leftShop.slug === rightShop.slug &&
     sameTheme(leftShop.theme, rightShop.theme)
   );
 }
@@ -96,6 +106,7 @@ function sameShop(left: Shop | null, right: Shop | null): boolean {
     ReactiveFormsModule,
     PageLayout,
     ConfirmDialog,
+    HelpHint,
     ShopPreview,
     LucideAngularModule,
     QuillEditorComponent,
@@ -112,11 +123,14 @@ export class ShopView implements OnInit {
 
   readonly authenticated = this.session.authenticated;
   readonly discardPromptOpen = signal(false);
+  readonly slugEdited = signal(false);
+  readonly publicId = signal<string | null>(null);
   private readonly savedSnapshot = signal<Shop | null>(null);
 
   readonly form = this.formBuilder.group({
     name: ['', shopNameValidator],
     description: [''],
+    slug: [''],
     theme: this.formBuilder.nonNullable.group({
       headerBackground: [DEFAULT_SHOP_THEME.headerBackground, hexColorValidator],
       headerBorder: [DEFAULT_SHOP_THEME.headerBorder, hexColorValidator],
@@ -136,7 +150,13 @@ export class ShopView implements OnInit {
   readonly hexColorError = HEX_COLOR_ERROR;
   readonly logoAccept = SHOP_LOGO_ACCEPTED_TYPES.join(',');
   readonly colorPresets = SHOP_COLOR_PRESETS;
+  readonly copyIcon = Copy;
   readonly trashIcon = Trash2;
+  readonly slugHelpLabel = 'Más información sobre el slug';
+  readonly slugHelpText =
+    'El slug es el nombre corto que aparece en la URL de tu tienda. Sirve para que tus clientes reconozcan y compartan el link más fácilmente.';
+  readonly publicIdHelpLabel = 'Más información sobre el id público';
+  readonly publicIdHelpText = 'Se genera automáticamente y no se puede editar.';
   readonly descriptionPlaceholder = 'Contá de qué se trata tu tienda…';
   readonly descriptionModules: QuillModules = {
     toolbar: [
@@ -193,6 +213,15 @@ export class ShopView implements OnInit {
       (this.existingLogoUrl() !== null || this.pendingLogoFile() !== null),
   );
 
+  readonly slugPreview = computed(() => (this.formValue().slug ?? '').trim());
+  readonly publicUrlPreview = computed(() => {
+    const path = shopPublicPath(this.slugPreview(), this.publicId());
+    return path === null ? null : `${environment.storefrontBaseUrl}${path}`;
+  });
+  readonly publicIdPending = computed(
+    () => this.slugPreview() !== '' && this.publicId() === null,
+  );
+
   readonly previewName = computed(() => (this.formValue().name ?? '').trim());
   readonly previewDescription = computed(() =>
     normalizeDescription(this.formValue().description),
@@ -213,6 +242,14 @@ export class ShopView implements OnInit {
   private resolveDiscard: ((confirmed: boolean) => void) | null = null;
 
   constructor() {
+    this.form.controls.name.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((name) => {
+        if (!this.slugEdited()) {
+          this.form.controls.slug.setValue(slugifyShopName(name ?? ''));
+        }
+      });
+
     effect(() => {
       const shop = this.store.shop();
       const notFound = this.store.notFound();
@@ -246,6 +283,24 @@ export class ShopView implements OnInit {
 
   restoreColors(): void {
     this.form.controls.theme.patchValue({ ...DEFAULT_SHOP_THEME });
+  }
+
+  markSlugEdited(): void {
+    this.slugEdited.set(true);
+  }
+
+  async copyPublicUrl(): Promise<void> {
+    const url = this.publicUrlPreview();
+    if (url === null) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      this.toast.success('Copiaste la URL de la tienda.');
+    } catch {
+      this.toast.error('No pudimos copiar la URL. Copiala manualmente.');
+    }
   }
 
   onColorPicked(key: ShopColorKey, event: Event): void {
@@ -308,10 +363,13 @@ export class ShopView implements OnInit {
         theme: normalized.theme,
         logoFile: this.pendingLogoFile(),
         removeLogo: this.removeLogoRequested() && this.pendingLogoFile() === null,
+        slug: normalized.slug,
+        publicId: this.publicId(),
       })
       .subscribe({
         next: () => this.toast.success('Guardaste la apariencia de tu tienda.'),
-        error: () => this.toast.error(SHOP_SAVE_ERROR_MESSAGE),
+        error: (error: unknown) =>
+          this.toast.error(resolveBackendErrorMessage(error, SHOP_SAVE_ERROR_MESSAGE)),
       });
   }
 
@@ -331,6 +389,7 @@ export class ShopView implements OnInit {
   }
 
   onDiscardConfirmed(): void {
+    this.applyShop(this.savedSnapshot());
     this.settleDiscard(true);
   }
 
@@ -353,13 +412,20 @@ export class ShopView implements OnInit {
   private applyShop(shop: Shop | null): void {
     const normalized = shop ? normalizeShop(shop) : null;
     const snapshot = normalized
-      ? { ...normalized, logoUrl: shop?.logoUrl ?? null }
+      ? {
+          ...normalized,
+          logoUrl: shop?.logoUrl ?? null,
+          publicId: shop?.publicId ?? null,
+        }
       : null;
 
     this.savedSnapshot.set(snapshot);
+    this.slugEdited.set(shop !== null);
+    this.publicId.set(shop?.publicId ?? null);
     this.form.setValue({
       name: normalized?.name ?? '',
       description: normalized?.description ?? '',
+      slug: normalized?.slug ?? '',
       theme: shop?.theme ? normalizeTheme(shop.theme) : { ...DEFAULT_SHOP_THEME },
     });
     this.existingLogoUrl.set(shop?.logoUrl ?? null);

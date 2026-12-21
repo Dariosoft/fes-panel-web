@@ -10,6 +10,8 @@ export interface ServerShop {
   description?: string | null;
   theme?: Partial<ShopTheme> | null;
   logoUrl?: string | null;
+  slug?: string | null;
+  publicId?: string | null;
   headerBackground?: string | null;
   headerBorder?: string | null;
   primary?: string | null;
@@ -23,6 +25,8 @@ export interface ShopSaveInput {
   theme: ShopTheme;
   logoFile: File | null;
   removeLogo: boolean;
+  slug: string;
+  publicId: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -46,6 +50,10 @@ export class PanelShop {
     const formData = new FormData();
     formData.append('name', input.name);
     formData.append('description', input.description ?? '');
+    formData.append('slug', input.slug);
+    if (input.publicId !== null) {
+      formData.append('publicId', input.publicId);
+    }
     for (const key of SHOP_COLOR_KEYS) {
       formData.append(key, input.theme[key]);
     }
@@ -67,6 +75,8 @@ export class PanelShop {
       description: server.description ?? null,
       theme: this.toTheme(server),
       logoUrl: server.logoUrl ?? null,
+      slug: server.slug ?? '',
+      publicId: server.publicId ?? null,
     };
   }
 

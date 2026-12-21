@@ -35,6 +35,7 @@ import { CatalogProduct } from '../../core/models/catalog-product';
 import { Catalog } from '../../core/services/catalog/catalog';
 import { Session } from '../../core/services/session/session';
 import { ToastService } from '../../core/services/toast/toast.service';
+import { resolveBackendErrorMessage } from '../../core/utils/backend-error-message';
 import {
   buildCatalogQueryParams,
   readCatalogSearch,
@@ -395,28 +396,40 @@ export class CatalogListView implements OnInit {
 
     if (action.kind === 'publish' && action.product) {
       this.catalog.publish(action.product).subscribe({
-        error: () => this.toast.error('No se pudo publicar el producto.'),
+        error: (error: unknown) =>
+          this.toast.error(
+            resolveBackendErrorMessage(error, 'No se pudo publicar el producto.'),
+          ),
       });
       return;
     }
 
     if (action.kind === 'unpublish' && action.product) {
       this.catalog.unpublish(action.product).subscribe({
-        error: () => this.toast.error('No se pudo despublicar el producto.'),
+        error: (error: unknown) =>
+          this.toast.error(
+            resolveBackendErrorMessage(error, 'No se pudo despublicar el producto.'),
+          ),
       });
       return;
     }
 
     if (action.kind === 'delete' && action.product) {
       this.catalog.remove(action.product).subscribe({
-        error: () => this.toast.error('No se pudo eliminar el producto.'),
+        error: (error: unknown) =>
+          this.toast.error(
+            resolveBackendErrorMessage(error, 'No se pudo eliminar el producto.'),
+          ),
       });
       return;
     }
 
     if (action.kind === 'publishCatalog') {
       this.catalog.publishCatalog().subscribe({
-        error: () => this.toast.error('No se pudo publicar el catálogo.'),
+        error: (error: unknown) =>
+          this.toast.error(
+            resolveBackendErrorMessage(error, 'No se pudo publicar el catálogo.'),
+          ),
       });
     }
   }

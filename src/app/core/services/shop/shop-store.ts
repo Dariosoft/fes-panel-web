@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, tap, throwError } from 'rxjs';
 import { Shop } from '../../models/shop';
+import { resolveBackendErrorMessage } from '../../utils/backend-error-message';
 import { PanelShop, ShopSaveInput } from './panel-shop';
 
 export const SHOP_LOAD_ERROR_MESSAGE = 'No pudimos cargar tu tienda. Intentá de nuevo.';
@@ -38,9 +39,9 @@ export class ShopStore {
         this.notFoundSignal.set(shop === null);
         this.loadingSignal.set(false);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.loadingSignal.set(false);
-        this.loadErrorSignal.set(SHOP_LOAD_ERROR_MESSAGE);
+        this.loadErrorSignal.set(resolveBackendErrorMessage(error, SHOP_LOAD_ERROR_MESSAGE));
       },
     });
   }
@@ -63,7 +64,7 @@ export class ShopStore {
       }),
       catchError((error: unknown) => {
         this.savingSignal.set(false);
-        this.saveErrorSignal.set(SHOP_SAVE_ERROR_MESSAGE);
+        this.saveErrorSignal.set(resolveBackendErrorMessage(error, SHOP_SAVE_ERROR_MESSAGE));
         return throwError(() => error);
       }),
     );

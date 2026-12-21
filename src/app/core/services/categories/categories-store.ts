@@ -3,6 +3,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { EMPTY, Observable, catchError, finalize, tap, throwError } from 'rxjs';
 import { Category, CategoryOrderItem } from '../../models/category';
 import { PendingCategoryOperation } from '../../models/pending-category-operation';
+import { resolveBackendErrorMessage } from '../../utils/backend-error-message';
 import {
   namesEqual,
   normalizeName,
@@ -50,9 +51,11 @@ export class CategoriesStore {
         this.categoriesSignal.set(categories);
         this.loadingSignal.set(false);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.loadingSignal.set(false);
-        this.loadErrorSignal.set(CATEGORIES_LOAD_ERROR_MESSAGE);
+        this.loadErrorSignal.set(
+          resolveBackendErrorMessage(error, CATEGORIES_LOAD_ERROR_MESSAGE),
+        );
       },
     });
   }

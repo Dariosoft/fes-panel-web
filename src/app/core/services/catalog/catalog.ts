@@ -21,6 +21,7 @@ import { PRODUCT_STAGE } from '../../constants/product-stage';
 import { CatalogPage, CatalogListQuery } from '../../models/catalog-page';
 import { CatalogProduct, EditableProduct } from '../../models/catalog-product';
 import { PendingCatalogOperation } from '../../models/pending-catalog-operation';
+import { resolveBackendErrorMessage } from '../../utils/backend-error-message';
 import { Session } from '../session/session';
 import { CatalogRecovery } from './catalog-recovery';
 import { LocalCatalog } from './local-catalog';
@@ -135,7 +136,6 @@ export class Catalog {
           }
           return this.findServerProduct(id, page + 1);
         }),
-        catchError(() => of(undefined)),
       );
   }
 
@@ -165,12 +165,17 @@ export class Catalog {
         this.applyServerPage(page);
         this.loadingSignal.set(false);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.serverProductsSignal.set([]);
         this.totalItemsSignal.set(0);
         this.totalPagesSignal.set(0);
         this.loadingSignal.set(false);
-        this.errorSignal.set('No se pudieron cargar los productos de tu cuenta.');
+        this.errorSignal.set(
+          resolveBackendErrorMessage(
+            error,
+            'No se pudieron cargar los productos de tu cuenta.',
+          ),
+        );
       },
     });
   }

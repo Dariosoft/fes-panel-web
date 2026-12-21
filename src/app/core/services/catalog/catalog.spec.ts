@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
@@ -232,6 +232,33 @@ describe('Catalog', () => {
     expect(catalog.accountGroup()).toHaveLength(0);
     expect(catalog.error()).toBe('No se pudieron cargar los productos de tu cuenta.');
     expect(catalog.loading()).toBe(false);
+  });
+
+  it('exposes the backend message when loading products fails', () => {
+    authenticated = true;
+
+    catalog.load();
+    httpTesting.expectOne(listUrl()).flush(
+      { error: 'no_autenticado', message: 'Debes iniciar sesión para operar el catálogo.' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+
+    expect(catalog.error()).toBe('Debes iniciar sesión para operar el catálogo.');
+  });
+
+  it('propagates backend errors while resolving a product for editing', () => {
+    authenticated = true;
+    let failure: unknown;
+
+    catalog.getProduct('missing').subscribe({ error: (error: unknown) => (failure = error) });
+
+    const request = httpTesting.expectOne((candidate) => candidate.url === productsUrl);
+    request.flush(
+      { error: 'servicio_no_disponible', message: 'El servicio de catálogo no está disponible.' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
   });
 
   it('publishes a server draft', () => {
