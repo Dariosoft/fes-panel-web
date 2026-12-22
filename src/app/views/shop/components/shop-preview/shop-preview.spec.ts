@@ -78,6 +78,24 @@ describe('ShopPreview', () => {
     expect(panels()[0].querySelectorAll('app-shop-preview-frame')).toHaveLength(2);
   });
 
+  it('previews the hamburger menu without account text and keeps the header order', () => {
+    const frames = Array.from(
+      fixture.nativeElement.querySelectorAll('.shop-frame'),
+    ) as HTMLElement[];
+
+    expect(frames).toHaveLength(2);
+    for (const frame of frames) {
+      const header = frame.querySelector('.shop-frame__header') as HTMLElement;
+      expect(header.querySelector('.shop-frame__menu')).not.toBeNull();
+      expect(header.querySelector('.shop-frame__account')).toBeNull();
+      expect(header.textContent).not.toContain('Dario Gutierrez');
+      expect(header.textContent).not.toContain('Salir');
+      expect(header.children[0].classList.contains('shop-frame__menu')).toBe(true);
+      expect(header.children[1].classList.contains('shop-frame__brand')).toBe(true);
+      expect(header.children[2].classList.contains('shop-frame__search')).toBe(true);
+    }
+  });
+
   it('shows five catalog products on desktop and three on mobile', () => {
     const frames = Array.from(
       fixture.nativeElement.querySelectorAll('.shop-frame'),

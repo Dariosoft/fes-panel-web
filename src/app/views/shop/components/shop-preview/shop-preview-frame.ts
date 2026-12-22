@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import DOMPurify from 'dompurify';
-import { ArrowLeft, ChevronDown, LogOut, LucideAngularModule, Search } from 'lucide-angular';
+import { ArrowLeft, ChevronDown, LucideAngularModule, Menu, Search } from 'lucide-angular';
 import { ShopTheme } from '../../../../core/models/shop';
 import { pickBrandColor, pickReadableText } from '../../../../core/utils/color-contrast';
 import {
@@ -38,7 +38,7 @@ export class ShopPreviewFrame {
   readonly product: PreviewProductDetail = PRODUCT_DETAIL_SAMPLE;
   readonly paginationPages = [1, 2, 3, 4, 5] as const;
   readonly currentPage = 4;
-  readonly logoutIcon = LogOut;
+  readonly menuIcon = Menu;
   readonly searchIcon = Search;
   readonly chevronDownIcon = ChevronDown;
   readonly arrowLeftIcon = ArrowLeft;

@@ -17,6 +17,10 @@
     [style.--shop-accent-text]="accentTextColor()"
   >
     <header class="shop-frame__header">
+      <span class="shop-frame__menu" aria-hidden="true">
+        <lucide-icon [img]="menuIcon" [size]="16" aria-hidden="true" />
+      </span>
+
       <div class="shop-frame__brand">
         @if (logoUrl()) {
           <img class="shop-frame__logo" [src]="logoUrl()" alt="Logo de la tienda" />
@@ -39,16 +43,6 @@
         </div>
         <span class="shop-frame__search-button" aria-hidden="true">
           <lucide-icon [img]="searchIcon" [size]="16" aria-hidden="true" />
-        </span>
-      </div>
-
-      <div class="shop-frame__account">
-        <span class="shop-frame__account-name" [style.color]="headerTextColor()">
-          Dario Gutierrez
-        </span>
-        <span class="shop-frame__logout">
-          <lucide-icon [img]="logoutIcon" [size]="14" aria-hidden="true" />
-          <span class="shop-frame__logout-label">Salir</span>
         </span>
       </div>
     </header>

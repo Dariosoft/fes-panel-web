@@ -117,53 +117,27 @@
   font-size: 0.9rem;
 }
 
-.shop-frame__account {
-  display: flex;
-  flex-shrink: 0;
+.shop-frame__menu {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
   align-items: center;
-  gap: 0.4rem;
+  justify-content: center;
   grid-column: 2;
   grid-row: 1;
   justify-self: end;
-}
-
-.shop-frame__account-name {
-  color: var(--shop-header-text);
-  font-size: 0.6rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.shop-frame--desktop .shop-frame__account-name {
-  font-size: 0.65rem;
-}
-
-.shop-frame__logout {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  min-width: 2rem;
-  height: 2rem;
-  padding: 0 0.4rem;
-  border: 2px solid var(--shop-accent);
+  border: none;
   border-radius: 0.6rem;
-  background: var(--shop-accent);
-  color: var(--shop-accent-text);
-  font-size: 0.6rem;
-  font-weight: 700;
+  background: transparent;
+  color: var(--shop-accent);
 }
 
-.shop-frame__logout-label {
-  display: none;
-}
-
-.shop-frame--desktop .shop-frame__logout {
-  padding: 0 0.6rem;
-}
-
-.shop-frame--desktop .shop-frame__logout-label {
-  display: inline;
+.shop-frame--desktop .shop-frame__menu {
+  width: 2.25rem;
+  height: 2.25rem;
+  grid-column: auto;
+  grid-row: auto;
+  justify-self: auto;
 }
 
 .shop-frame__search {
@@ -177,9 +151,10 @@
 }
 
 .shop-frame--desktop .shop-frame__search {
-  flex: 0 1 auto;
-  flex-shrink: 100;
+  flex: 0 1 14rem;
+  width: auto;
   min-width: 10.5rem;
+  margin-left: auto;
 }
 
 .shop-frame--desktop .shop-frame__search-field {
@@ -580,10 +555,6 @@
 }
 
 @container shop-desktop (max-width: 30rem) {
-  .shop-frame__account-name {
-    display: none;
-  }
-
   .shop-frame--desktop .shop-frame__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
