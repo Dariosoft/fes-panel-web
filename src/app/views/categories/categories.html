@@ -173,7 +173,7 @@
           [class.cursor-grabbing]="isDragging(category)"
           [class.cursor-grab]="!isDragging(category) && !isEditing(category)"
           [style.background-color]="categoryBackground(category)"
-          [style.border-color]="categoryBorder(category)"
+          [style.border-color]="categoryBorderStyle(category)"
           [style.color]="categoryTextColor(category)"
           [style.transform]="
             isDragging(category)

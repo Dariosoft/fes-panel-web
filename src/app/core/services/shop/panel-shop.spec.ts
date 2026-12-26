@@ -13,10 +13,10 @@ describe('PanelShop', () => {
   const shopUrl = `${environment.apiBaseUrl}/panel/shop`;
   const theme: ShopTheme = {
     headerBackground: '#101010',
-    headerBorder: '#202020',
+    background: '#202020',
     primary: '#303030',
-    accent: '#404040',
-    componentBorder: '#505050',
+    highlight: '#404040',
+    card: '#505050',
   };
   const saveInput: ShopSaveInput = {
     name: 'Mi tienda',
@@ -102,10 +102,10 @@ describe('PanelShop', () => {
     request.flush({
       name: 'Mi tienda',
       description: null,
-      theme: { accent: '#abcdef' },
+      theme: { highlight: '#abcdef' },
     });
 
-    expect(result?.theme).toEqual({ ...DEFAULT_SHOP_THEME, accent: '#abcdef' });
+    expect(result?.theme).toEqual({ ...DEFAULT_SHOP_THEME, highlight: '#abcdef' });
   });
 
   it('returns null when the account does not have a shop yet', () => {
@@ -145,10 +145,10 @@ describe('PanelShop', () => {
     expect(readValue(body, 'slug')).toBe('mi-tienda');
     expect(readValue(body, 'publicId')).toBeNull();
     expect(readValue(body, 'headerBackground')).toBe('#101010');
-    expect(readValue(body, 'headerBorder')).toBe('#202020');
+    expect(readValue(body, 'background')).toBe('#202020');
     expect(readValue(body, 'primary')).toBe('#303030');
-    expect(readValue(body, 'accent')).toBe('#404040');
-    expect(readValue(body, 'componentBorder')).toBe('#505050');
+    expect(readValue(body, 'highlight')).toBe('#404040');
+    expect(readValue(body, 'card')).toBe('#505050');
     expect(readValue(body, 'logo')).toBeNull();
     expect(readValue(body, 'removeLogo')).toBeNull();
 

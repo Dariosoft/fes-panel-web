@@ -1,6 +1,15 @@
-<figure class="flex min-w-0 flex-col gap-2">
-  <figcaption class="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-    {{ variantLabel() }}
+<figure
+  class="shop-frame-host flex min-w-0 flex-col gap-2"
+  [class.shop-frame-host--desktop]="variant() === 'desktop'"
+>
+  <figcaption class="flex min-w-0 items-center justify-between gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+    <span>{{ variantLabel() }}</span>
+    @if (variant() === 'desktop') {
+      <span class="shop-frame__swipe-hint" aria-hidden="true">
+        Deslizá para ver más
+        <span class="shop-frame__swipe-arrow">→</span>
+      </span>
+    }
   </figcaption>
 
   <div
@@ -8,17 +17,21 @@
     [class.shop-frame--desktop]="variant() === 'desktop'"
     [class.shop-frame--mobile]="variant() === 'mobile'"
     [style.--shop-header-bg]="theme().headerBackground"
-    [style.--shop-header-border]="theme().headerBorder"
+    [style.--shop-on-header]="headerTextColor()"
+    [style.--shop-background]="theme().background"
+    [style.--shop-foreground]="backgroundTextColor()"
+    [style.--shop-muted-foreground]="backgroundMutedTextColor()"
+    [style.--shop-card]="theme().card"
+    [style.--shop-card-foreground]="cardTextColor()"
+    [style.--shop-card-muted-foreground]="cardMutedTextColor()"
     [style.--shop-primary]="theme().primary"
-    [style.--shop-accent]="theme().accent"
-    [style.--shop-component-border]="theme().componentBorder"
-    [style.--shop-header-text]="headerTextColor()"
-    [style.--shop-brand]="brandColor()"
-    [style.--shop-accent-text]="accentTextColor()"
+    [style.--shop-on-primary]="primaryTextColor()"
+    [style.--shop-highlight]="theme().highlight"
+    [style.--shop-on-highlight]="highlightTextColor()"
   >
     <header class="shop-frame__header">
       <span class="shop-frame__menu" aria-hidden="true">
-        <lucide-icon [img]="menuIcon" [size]="16" aria-hidden="true" />
+        <lucide-icon [img]="menuIcon" [size]="18" aria-hidden="true" />
       </span>
 
       <div class="shop-frame__brand">
@@ -29,21 +42,28 @@
             {{ logoInitial() }}
           </span>
         }
-        <span class="shop-frame__shop-name" [style.color]="brandColor()">{{ shopName() }}</span>
+        <span class="shop-frame__shop-name" [style.color]="headerTextColor()">{{ shopName() }}</span>
       </div>
 
-      <div class="shop-frame__search">
-        <div class="shop-frame__search-field">
-          <span class="shop-frame__search-placeholder">Buscar productos</span>
-          <span aria-hidden="true" class="shop-frame__search-divider"></span>
-          <span class="shop-frame__search-scope">
-            <span>Solo tienda</span>
-            <span class="shop-frame__checkbox" aria-hidden="true">✓</span>
+      <div class="shop-frame__header-actions">
+        <span class="shop-frame__cart" aria-hidden="true">
+          <lucide-icon [img]="cartIcon" [size]="18" aria-hidden="true" />
+          <span class="shop-frame__cart-badge">0</span>
+        </span>
+
+        <div class="shop-frame__search">
+          <div class="shop-frame__search-field">
+            <span class="shop-frame__search-placeholder">Buscar productos</span>
+            <span aria-hidden="true" class="shop-frame__search-divider"></span>
+            <span class="shop-frame__search-scope">
+              <span>Solo tienda</span>
+              <span class="shop-frame__checkbox" aria-hidden="true">✓</span>
+            </span>
+          </div>
+          <span class="shop-frame__search-button" aria-hidden="true">
+            <lucide-icon [img]="searchIcon" [size]="16" aria-hidden="true" />
           </span>
         </div>
-        <span class="shop-frame__search-button" aria-hidden="true">
-          <lucide-icon [img]="searchIcon" [size]="16" aria-hidden="true" />
-        </span>
       </div>
     </header>
 
@@ -95,10 +115,23 @@
       </main>
     } @else {
       <main class="shop-frame__detail-page">
-        <span class="shop-frame__back">
-          <lucide-icon [img]="arrowLeftIcon" [size]="14" aria-hidden="true" />
-          Volver al catálogo
-        </span>
+        <div class="shop-frame__detail-navigation">
+          <span class="shop-frame__back">
+            <lucide-icon [img]="arrowLeftIcon" [size]="14" aria-hidden="true" />
+            <span class="shop-frame__nav-copy">
+              <span class="shop-frame__nav-title">Catálogo</span>
+              <span class="shop-frame__nav-subtitle">Volver al catálogo</span>
+            </span>
+          </span>
+
+          <span class="shop-frame__access-shop">
+            <span class="shop-frame__nav-copy">
+              <span class="shop-frame__nav-title">Tienda</span>
+              <span class="shop-frame__nav-subtitle">{{ shopName() }}</span>
+            </span>
+            <lucide-icon [img]="arrowRightIcon" [size]="14" aria-hidden="true" />
+          </span>
+        </div>
 
         <div class="shop-frame__detail">
           <div
@@ -114,14 +147,17 @@
             <p class="shop-frame__detail-price">{{ product.price }}</p>
             <p class="shop-frame__detail-stock">{{ product.stock }}</p>
 
+            <div class="shop-frame__detail-purchase">
+              <span class="shop-frame__detail-quantity-label">Cantidad</span>
+              <div class="shop-frame__detail-purchase-row">
+                <span class="shop-frame__detail-quantity">1</span>
+                <span class="shop-frame__detail-add">Agregar al carrito</span>
+              </div>
+            </div>
+
             <div class="shop-frame__detail-description">
               <p class="shop-frame__detail-heading">Descripción</p>
               <p class="shop-frame__detail-text">{{ product.description }}</p>
-            </div>
-
-            <div class="shop-frame__shop">
-              <p class="shop-frame__shop-heading">Tienda</p>
-              <p class="shop-frame__shop-name">{{ shopName() }}</p>
             </div>
           </div>
         </div>

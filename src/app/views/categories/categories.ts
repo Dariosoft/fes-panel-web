@@ -62,9 +62,6 @@ function categoryNameValidator(control: AbstractControl<string>): ValidationErro
 }
 
 const LOCAL_CATEGORY_ID_PREFIX = 'local-';
-const DEFAULT_CATEGORY_BACKGROUND = '#ffffff';
-const DEFAULT_APP_BACKGROUND = '#efece8';
-
 type CategoryColorField = 'backgroundColor' | 'borderColor';
 type CategoryColorEnabledField = 'backgroundColorEnabled' | 'borderColorEnabled';
 
@@ -138,8 +135,14 @@ export class CategoriesView implements OnInit {
 
   readonly savedCategories = computed(() => sortByOrder(this.store.orderedCategories()));
   readonly draftCategories = linkedSignal<Category[]>(() => this.savedCategories());
+  readonly defaultBackgroundColor = computed(
+    () => this.shopStore.shop()?.theme.background ?? DEFAULT_SHOP_THEME.background,
+  );
+  readonly defaultCardColor = computed(
+    () => this.shopStore.shop()?.theme.card ?? DEFAULT_SHOP_THEME.card,
+  );
   readonly defaultBorderColor = computed(
-    () => this.shopStore.shop()?.theme.componentBorder ?? DEFAULT_SHOP_THEME.componentBorder,
+    () => this.shopStore.shop()?.theme.primary ?? DEFAULT_SHOP_THEME.primary,
   );
   readonly isDirty = computed(() => {
     const draft = this.draftCategories();
@@ -226,7 +229,7 @@ export class CategoriesView implements OnInit {
   }
 
   storedBackground(category: Category): string {
-    return category.backgroundColor ?? DEFAULT_CATEGORY_BACKGROUND;
+    return category.backgroundColor ?? this.defaultCardColor();
   }
 
   storedBorder(category: Category): string {
@@ -236,13 +239,15 @@ export class CategoriesView implements OnInit {
   categoryBackground(category: Category): string {
     return this.categoryBackgroundEnabled(category)
       ? this.storedBackground(category)
-      : DEFAULT_APP_BACKGROUND;
+      : this.defaultBackgroundColor();
   }
 
   categoryBorder(category: Category): string {
-    return this.categoryBorderEnabled(category)
-      ? this.storedBorder(category)
-      : DEFAULT_APP_BACKGROUND;
+    return this.storedBorder(category);
+  }
+
+  categoryBorderStyle(category: Category): string {
+    return this.categoryBorderEnabled(category) ? this.categoryBorder(category) : 'transparent';
   }
 
   categoryTextColor(category: Category): string {
@@ -278,7 +283,7 @@ export class CategoriesView implements OnInit {
         candidate.id === category.id
           ? {
               ...candidate,
-              backgroundColor: DEFAULT_CATEGORY_BACKGROUND,
+              backgroundColor: this.defaultCardColor(),
               borderColor: this.defaultBorderColor(),
               backgroundColorEnabled: true,
               borderColorEnabled: true,
@@ -320,7 +325,7 @@ export class CategoriesView implements OnInit {
         id: this.nextLocalCategoryId(),
         name,
         order: categories.length + 1,
-        backgroundColor: DEFAULT_CATEGORY_BACKGROUND,
+        backgroundColor: this.defaultCardColor(),
         borderColor: this.defaultBorderColor(),
         backgroundColorEnabled: true,
         borderColorEnabled: true,

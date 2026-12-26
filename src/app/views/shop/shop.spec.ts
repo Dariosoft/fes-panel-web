@@ -3,7 +3,7 @@ import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { SHOP_LOGO_MAX_BYTES } from '../../core/constants/shop-limits';
-import { DEFAULT_SHOP_THEME } from '../../core/constants/shop-theme';
+import { DEFAULT_SHOP_THEME, SHOP_THEME_PRESETS } from '../../core/constants/shop-theme';
 import { Shop } from '../../core/models/shop';
 import { Session } from '../../core/services/session/session';
 import {
@@ -545,34 +545,39 @@ describe('ShopView', () => {
 
     theme.setValue({
       headerBackground: '#000000',
-      headerBorder: '#000000',
+      background: '#000000',
       primary: '#000000',
-      accent: '#000000',
-      componentBorder: '#000000',
+      highlight: '#000000',
+      card: '#000000',
     });
     component.restoreColors();
 
     expect(theme.value).toEqual(DEFAULT_SHOP_THEME);
   });
 
-  it('renders ten pastel presets per color and applies the selected one', async () => {
+  it('applies a complete grouped suggested theme with a single action', async () => {
     notFoundSignal.set(true);
     await configure();
     const component = fixture.componentInstance;
     const presets = Array.from(
-      fixture.nativeElement.querySelectorAll('button[title]'),
+      fixture.nativeElement.querySelectorAll(
+        'app-shop-theme-presets button',
+      ),
     ) as HTMLButtonElement[];
 
-    expect(presets).toHaveLength(50);
+    expect(presets).toHaveLength(SHOP_THEME_PRESETS.length);
 
-    const headerPreset = presets.find((button) =>
-      button.getAttribute('aria-label')?.includes('Fondo del encabezado'),
+    const preset = SHOP_THEME_PRESETS[1];
+    const button = presets.find(
+      (candidate) => candidate.getAttribute('aria-label') === `Aplicar tema ${preset.name}`,
     );
-    const presetColor = headerPreset?.getAttribute('title');
-    headerPreset?.click();
+
+    button?.click();
     fixture.detectChanges();
 
-    expect(component.form.controls.theme.controls.headerBackground.value).toBe(presetColor);
+    expect(component.form.controls.theme.value).toEqual(preset.theme);
+    expect(component.previewTheme()).toEqual(preset.theme);
+    expect(button?.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('sets a color from the native color picker', async () => {
@@ -580,12 +585,12 @@ describe('ShopView', () => {
     await configure();
     const component = fixture.componentInstance;
 
-    component.onColorPicked('accent', {
+    component.onColorPicked('highlight', {
       target: { value: '#abcdef' },
     } as unknown as Event);
 
-    expect(component.form.controls.theme.controls.accent.value).toBe('#abcdef');
-    expect(component.form.controls.theme.controls.accent.dirty).toBe(true);
+    expect(component.form.controls.theme.controls.highlight.value).toBe('#abcdef');
+    expect(component.form.controls.theme.controls.highlight.dirty).toBe(true);
   });
 
   it('opens the picker only from the choose-file button and shows a delete icon by the logo', async () => {
@@ -720,10 +725,10 @@ describe('ShopView', () => {
     const file = new File(['logo'], 'logo.png', { type: 'image/png' });
     const theme = {
       headerBackground: '#112233',
-      headerBorder: '#223344',
+      background: '#223344',
       primary: '#334455',
-      accent: '#445566',
-      componentBorder: '#556677',
+      highlight: '#445566',
+      card: '#556677',
     };
 
     await selectLogo(file);
@@ -779,10 +784,10 @@ describe('ShopView', () => {
     const file = new File(['logo'], 'logo.png', { type: 'image/png' });
     const theme = {
       headerBackground: '#101010',
-      headerBorder: '#202020',
+      background: '#202020',
       primary: '#303030',
-      accent: '#404040',
-      componentBorder: '#505050',
+      highlight: '#404040',
+      card: '#505050',
     };
 
     await selectLogo(file);
