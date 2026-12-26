@@ -23,107 +23,33 @@ export interface ShopThemePreset {
   theme: ShopTheme;
 }
 
-export const SHOP_THEME_PRESETS: readonly ShopThemePreset[] = [
-  {
-    name: 'Cálido neutro',
-    theme: {
-      headerBackground: '#f8f6f3',
-      background: '#3f3a35',
-      primary: '#5b544e',
-      highlight: '#a85f1f',
-      card: '#d9d3cd',
-    },
-  },
-  {
-    name: 'Bosque oscuro',
-    theme: {
-      headerBackground: '#1f332c',
-      background: '#14201c',
-      primary: '#7fbfa3',
-      highlight: '#e0a458',
-      card: '#263a33',
-    },
-  },
-  {
-    name: 'Océano oscuro',
-    theme: {
-      headerBackground: '#1b2a3a',
-      background: '#111b26',
-      primary: '#7fb3d5',
-      highlight: '#f0a35e',
-      card: '#22384d',
-    },
-  },
-  {
-    name: 'Atardecer',
-    theme: {
-      headerBackground: '#fbefe7',
-      background: '#3b2a28',
-      primary: '#8f4a32',
-      highlight: '#b55a24',
-      card: '#f0dfd5',
-    },
-  },
-  {
-    name: 'Lavanda oscura',
-    theme: {
-      headerBackground: '#2d2740',
-      background: '#1c1829',
-      primary: '#b39ddb',
-      highlight: '#f0a6c8',
-      card: '#3a3250',
-    },
-  },
-  {
-    name: 'Lino claro',
-    theme: {
-      headerBackground: '#f8f3ea',
-      background: '#cfc2ae',
-      primary: '#5a4636',
-      highlight: '#a95a24',
-      card: '#f7f1e8',
-    },
-  },
-  {
-    name: 'Arena oscura',
-    theme: {
-      headerBackground: '#3a3126',
-      background: '#241e16',
-      primary: '#d4b483',
-      highlight: '#6fc2ba',
-      card: '#443b2f',
-    },
-  },
-  {
-    name: 'Ciruela',
-    theme: {
-      headerBackground: '#f9edf2',
-      background: '#332433',
-      primary: '#7d3f5e',
-      highlight: '#b06a20',
-      card: '#efdde6',
-    },
-  },
-  {
-    name: 'Cielo claro',
-    theme: {
-      headerBackground: '#edf5fb',
-      background: '#c5d7e5',
-      primary: '#2f5a7a',
-      highlight: '#b4532a',
-      card: '#f4f9fd',
-    },
-  },
-  {
-    name: 'Oliva oscuro',
-    theme: {
-      headerBackground: '#33311f',
-      background: '#1f1e12',
-      primary: '#c2b56a',
-      highlight: '#e08a5b',
-      card: '#3f3d28',
-    },
-  },
+type ShopThemeDefinition = readonly [
+  name: string,
+  headerBackground: string,
+  background: string,
+  primary: string,
+  highlight: string,
+  card: string,
 ];
+
+const SHOP_THEME_DEFINITIONS: readonly ShopThemeDefinition[] = [
+  ['Cálido neutro', '#f8f6f3', '#3f3a35', '#5b544e', '#a85f1f', '#d9d3cd'],
+  ['Bosque oscuro', '#1f332c', '#14201c', '#7fbfa3', '#e0a458', '#263a33'],
+  ['Océano oscuro', '#1b2a3a', '#111b26', '#7fb3d5', '#f0a35e', '#22384d'],
+  ['Atardecer', '#fbefe7', '#3b2a28', '#8f4a32', '#b55a24', '#f0dfd5'],
+  ['Lavanda oscura', '#2d2740', '#1c1829', '#b39ddb', '#f0a6c8', '#3a3250'],
+  ['Lino claro', '#f8f3ea', '#cfc2ae', '#5a4636', '#a95a24', '#f7f1e8'],
+  ['Arena oscura', '#3a3126', '#241e16', '#d4b483', '#6fc2ba', '#443b2f'],
+  ['Ciruela', '#f9edf2', '#332433', '#7d3f5e', '#b06a20', '#efdde6'],
+  ['Cielo claro', '#edf5fb', '#c5d7e5', '#2f5a7a', '#b4532a', '#f4f9fd'],
+  ['Oliva oscuro', '#33311f', '#1f1e12', '#c2b56a', '#e08a5b', '#3f3d28'],
+];
+
+export const SHOP_THEME_PRESETS: readonly ShopThemePreset[] = SHOP_THEME_DEFINITIONS.map(
+  ([name, headerBackground, background, primary, highlight, card]) => ({
+    name,
+    theme: { headerBackground, background, primary, highlight, card },
+  }),
+);
 
 export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
