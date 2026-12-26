@@ -13,10 +13,10 @@ export interface ServerShop {
   slug?: string | null;
   publicId?: string | null;
   headerBackground?: string | null;
-  headerBorder?: string | null;
+  background?: string | null;
   primary?: string | null;
-  accent?: string | null;
-  componentBorder?: string | null;
+  highlight?: string | null;
+  card?: string | null;
 }
 
 export interface ShopSaveInput {
@@ -83,10 +83,10 @@ export class PanelShop {
   private toTheme(server: ServerShop): ShopTheme {
     return {
       headerBackground: this.colorValue(server, 'headerBackground'),
-      headerBorder: this.colorValue(server, 'headerBorder'),
+      background: this.colorValue(server, 'background'),
       primary: this.colorValue(server, 'primary'),
-      accent: this.colorValue(server, 'accent'),
-      componentBorder: this.colorValue(server, 'componentBorder'),
+      highlight: this.colorValue(server, 'highlight'),
+      card: this.colorValue(server, 'card'),
     };
   }
 

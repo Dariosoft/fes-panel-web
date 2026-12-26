@@ -190,15 +190,29 @@
                   </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+                <app-shop-theme-presets
+                  [current]="previewTheme()"
+                  (presetSelected)="applyThemePreset($event)"
+                />
+
+                <div class="flex flex-col gap-3 border-t border-border pt-4">
+                  <p class="text-sm font-medium text-foreground">Configuración manual</p>
+
+                  <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
                   @for (color of colorFields; track color.key) {
                     <div class="flex min-w-0 flex-col gap-2 rounded-md border border-border p-2.5">
-                      <label
-                        [for]="'shop-color-' + color.key"
-                        class="text-xs font-medium text-foreground"
-                      >
-                        {{ color.label }}
-                      </label>
+                      <div class="flex min-w-0 items-center gap-1">
+                        <label
+                          [for]="'shop-color-' + color.key"
+                          class="min-w-0 text-xs font-medium text-foreground"
+                        >
+                          {{ color.label }}
+                        </label>
+                        <app-help-hint
+                          [text]="colorHelpTexts[color.key]"
+                          [label]="'Más información sobre ' + color.label"
+                        />
+                      </div>
                       <div class="flex min-w-0 items-center gap-2">
                         <input
                           type="color"
@@ -221,18 +235,6 @@
                           class="min-h-9 w-full min-w-0 rounded-md border border-border bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
                         />
                       </div>
-                      <div class="flex flex-wrap gap-1">
-                        @for (preset of colorPresets[color.key]; track preset) {
-                          <button
-                            type="button"
-                            [style.background-color]="preset"
-                            [attr.aria-label]="'Usar ' + preset + ' para ' + color.label"
-                            [attr.title]="preset"
-                            class="size-5 rounded-full border border-border focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-                            (click)="applyColor(color.key, preset)"
-                          ></button>
-                        }
-                      </div>
                       @if (
                         form.controls.theme.controls[color.key].touched &&
                         form.controls.theme.controls[color.key].invalid
@@ -247,6 +249,7 @@
                       }
                     </div>
                   }
+                  </div>
                 </div>
               </div>
 

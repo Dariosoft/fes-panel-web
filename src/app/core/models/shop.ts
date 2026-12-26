@@ -1,9 +1,9 @@
 export interface ShopTheme {
   headerBackground: string;
-  headerBorder: string;
+  background: string;
   primary: string;
-  accent: string;
-  componentBorder: string;
+  highlight: string;
+  card: string;
 }
 
 export interface Shop {

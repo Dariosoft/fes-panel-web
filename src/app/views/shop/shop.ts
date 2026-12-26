@@ -14,7 +14,6 @@ import {
 import {
   DEFAULT_SHOP_THEME,
   SHOP_COLOR_KEYS,
-  SHOP_COLOR_PRESETS,
   ShopColorKey,
 } from '../../core/constants/shop-theme';
 import { PageLayout } from '../../core/layouts/page-layout/page-layout';
@@ -25,6 +24,7 @@ import { ToastService } from '../../core/services/toast/toast.service';
 import { resolveBackendErrorMessage } from '../../core/utils/backend-error-message';
 import { shopPublicPath, slugifyShopName } from '../../core/utils/shop-slug';
 import { ShopPreview } from './components/shop-preview/shop-preview';
+import { ShopThemePresets } from './components/theme-presets/theme-presets';
 import { hexColorValidator, shopNameValidator } from './shop-form.validators';
 
 interface ShopFormValue {
@@ -51,10 +51,10 @@ const EMPTY_SHOP: Shop = {
 function normalizeTheme(theme: ShopTheme): ShopTheme {
   return {
     headerBackground: theme.headerBackground.trim().toLowerCase(),
-    headerBorder: theme.headerBorder.trim().toLowerCase(),
+    background: theme.background.trim().toLowerCase(),
     primary: theme.primary.trim().toLowerCase(),
-    accent: theme.accent.trim().toLowerCase(),
-    componentBorder: theme.componentBorder.trim().toLowerCase(),
+    highlight: theme.highlight.trim().toLowerCase(),
+    card: theme.card.trim().toLowerCase(),
   };
 }
 
@@ -108,6 +108,7 @@ function sameShop(left: Shop | null, right: Shop | null): boolean {
     ConfirmDialog,
     HelpHint,
     ShopPreview,
+    ShopThemePresets,
     LucideAngularModule,
     QuillEditorComponent,
   ],
@@ -133,23 +134,33 @@ export class ShopView implements OnInit {
     slug: [''],
     theme: this.formBuilder.nonNullable.group({
       headerBackground: [DEFAULT_SHOP_THEME.headerBackground, hexColorValidator],
-      headerBorder: [DEFAULT_SHOP_THEME.headerBorder, hexColorValidator],
+      background: [DEFAULT_SHOP_THEME.background, hexColorValidator],
       primary: [DEFAULT_SHOP_THEME.primary, hexColorValidator],
-      accent: [DEFAULT_SHOP_THEME.accent, hexColorValidator],
-      componentBorder: [DEFAULT_SHOP_THEME.componentBorder, hexColorValidator],
+      highlight: [DEFAULT_SHOP_THEME.highlight, hexColorValidator],
+      card: [DEFAULT_SHOP_THEME.card, hexColorValidator],
     }),
   });
 
   readonly colorFields: readonly { key: ShopColorKey; label: string }[] = [
     { key: 'headerBackground', label: 'Fondo del encabezado' },
-    { key: 'headerBorder', label: 'Borde del encabezado' },
+    { key: 'background', label: 'Fondo de la tienda' },
     { key: 'primary', label: 'Color primario' },
-    { key: 'accent', label: 'Color de acento' },
-    { key: 'componentBorder', label: 'Borde de componentes' },
+    { key: 'highlight', label: 'Color destacado' },
+    { key: 'card', label: 'Color tarjetas' },
   ];
+  readonly colorHelpTexts: Record<ShopColorKey, string> = {
+    headerBackground:
+      'Cambia el fondo de la barra superior donde están el logo, la búsqueda y el carrito.',
+    background:
+      'Cambia el fondo general de la tienda y define el tono de las ventanas emergentes.',
+    primary:
+      'Define botones y acciones principales, reintentos, página actual y bordes de tarjetas e inputs.',
+    highlight:
+      'Define los componentes del encabezado y el borde resaltado al pasar sobre tarjetas y botones.',
+    card: 'Define el fondo de tarjetas, inputs y secciones, con texto legible automáticamente.',
+  };
   readonly hexColorError = HEX_COLOR_ERROR;
   readonly logoAccept = SHOP_LOGO_ACCEPTED_TYPES.join(',');
-  readonly colorPresets = SHOP_COLOR_PRESETS;
   readonly copyIcon = Copy;
   readonly trashIcon = Trash2;
   readonly slugHelpLabel = 'Más información sobre el slug';
@@ -308,8 +319,9 @@ export class ShopView implements OnInit {
     this.setThemeColor(key, value);
   }
 
-  applyColor(key: ShopColorKey, value: string): void {
-    this.setThemeColor(key, value);
+  applyThemePreset(theme: ShopTheme): void {
+    this.form.controls.theme.patchValue(theme);
+    this.form.controls.theme.markAsDirty();
   }
 
   private setThemeColor(key: ShopColorKey, value: string): void {
