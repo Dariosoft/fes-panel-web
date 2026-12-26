@@ -1,9 +1,20 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import DOMPurify from 'dompurify';
-import { ArrowLeft, ChevronDown, LucideAngularModule, Menu, Search } from 'lucide-angular';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  LucideAngularModule,
+  Menu,
+  Search,
+  ShoppingCart,
+} from 'lucide-angular';
 import { ShopTheme } from '../../../../core/models/shop';
-import { pickBrandColor, pickReadableText } from '../../../../core/utils/color-contrast';
+import {
+  deriveMutedTextColor,
+  pickReadableText,
+} from '../../../../core/utils/color-contrast';
 import {
   CATALOG_SAMPLE_PRODUCTS,
   PRODUCT_DETAIL_SAMPLE,
@@ -40,8 +51,10 @@ export class ShopPreviewFrame {
   readonly currentPage = 4;
   readonly menuIcon = Menu;
   readonly searchIcon = Search;
+  readonly cartIcon = ShoppingCart;
   readonly chevronDownIcon = ChevronDown;
   readonly arrowLeftIcon = ArrowLeft;
+  readonly arrowRightIcon = ArrowRight;
 
   readonly variantLabel = computed(() =>
     this.variant() === 'desktop' ? 'Escritorio' : 'Celular',
@@ -49,10 +62,22 @@ export class ShopPreviewFrame {
   readonly headerTextColor = computed(() =>
     pickReadableText(this.theme().headerBackground),
   );
-  readonly brandColor = computed(() =>
-    pickBrandColor(this.theme().primary, this.theme().headerBackground),
+  readonly backgroundTextColor = computed(() =>
+    pickReadableText(this.theme().background),
   );
-  readonly accentTextColor = computed(() => pickReadableText(this.theme().accent));
+  readonly backgroundMutedTextColor = computed(() =>
+    deriveMutedTextColor(this.theme().background),
+  );
+  readonly cardTextColor = computed(() => pickReadableText(this.theme().card));
+  readonly cardMutedTextColor = computed(() =>
+    deriveMutedTextColor(this.theme().card),
+  );
+  readonly primaryTextColor = computed(() =>
+    pickReadableText(this.theme().primary),
+  );
+  readonly highlightTextColor = computed(() =>
+    pickReadableText(this.theme().highlight),
+  );
   readonly shopName = computed(() => {
     const name = this.name().trim();
     return name.length > 0 ? name : 'Mi tienda';

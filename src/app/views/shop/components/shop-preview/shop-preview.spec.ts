@@ -78,7 +78,7 @@ describe('ShopPreview', () => {
     expect(panels()[0].querySelectorAll('app-shop-preview-frame')).toHaveLength(2);
   });
 
-  it('previews the hamburger menu without account text and keeps the header order', () => {
+  it('previews the client header with menu, brand, cart and search without account text', () => {
     const frames = Array.from(
       fixture.nativeElement.querySelectorAll('.shop-frame'),
     ) as HTMLElement[];
@@ -86,13 +86,22 @@ describe('ShopPreview', () => {
     expect(frames).toHaveLength(2);
     for (const frame of frames) {
       const header = frame.querySelector('.shop-frame__header') as HTMLElement;
+      const actions = header.children[2] as HTMLElement;
+      const cart = actions.querySelector('.shop-frame__cart') as HTMLElement | null;
+      const search = actions.querySelector('.shop-frame__search') as HTMLElement | null;
+
       expect(header.querySelector('.shop-frame__menu')).not.toBeNull();
       expect(header.querySelector('.shop-frame__account')).toBeNull();
       expect(header.textContent).not.toContain('Dario Gutierrez');
       expect(header.textContent).not.toContain('Salir');
       expect(header.children[0].classList.contains('shop-frame__menu')).toBe(true);
       expect(header.children[1].classList.contains('shop-frame__brand')).toBe(true);
-      expect(header.children[2].classList.contains('shop-frame__search')).toBe(true);
+      expect(actions.classList.contains('shop-frame__header-actions')).toBe(true);
+      expect(cart).not.toBeNull();
+      expect(search).not.toBeNull();
+      expect(cart?.querySelector('.shop-frame__cart-badge')?.textContent?.trim()).toBe('0');
+      expect(actions.children[0].classList.contains('shop-frame__cart')).toBe(true);
+      expect(actions.children[1].classList.contains('shop-frame__search')).toBe(true);
     }
   });
 
@@ -107,6 +116,20 @@ describe('ShopPreview', () => {
     expect(mobile?.querySelectorAll('.shop-frame__card')).toHaveLength(3);
   });
 
+  it('adds a swipe hint only to the desktop preview for narrow layouts', () => {
+    const desktopHost = fixture.nativeElement.querySelector(
+      '.shop-frame-host--desktop',
+    ) as HTMLElement;
+    const mobileHost = fixture.nativeElement.querySelector(
+      '.shop-frame-host:not(.shop-frame-host--desktop)',
+    ) as HTMLElement;
+
+    expect(desktopHost.querySelector('.shop-frame__swipe-hint')?.textContent).toContain(
+      'Deslizá para ver más',
+    );
+    expect(mobileHost.querySelector('.shop-frame__swipe-hint')).toBeNull();
+  });
+
   it('uses catalog samples in the catalog tab and product samples in the detail tab', () => {
     const panel = (): HTMLElement =>
       fixture.nativeElement.querySelector('[role="tabpanel"]') as HTMLElement;
@@ -119,13 +142,13 @@ describe('ShopPreview', () => {
     expect(panel().textContent).toContain('Mochila impermeable urbana');
   });
 
-  it('applies the five theme colors to every frame through CSS variables', async () => {
+  it('applies the theme colors and derived contrast variables to every frame', async () => {
     const theme = {
       headerBackground: '#fafafa',
-      headerBorder: '#101010',
+      background: '#101010',
       primary: '#202020',
-      accent: '#303030',
-      componentBorder: '#404040',
+      highlight: '#303030',
+      card: '#404040',
     };
     fixture.componentRef.setInput('theme', theme);
     fixture.detectChanges();
@@ -136,10 +159,13 @@ describe('ShopPreview', () => {
     expect(frames()).toHaveLength(2);
     for (const frame of frames()) {
       expect(frame.style.getPropertyValue('--shop-header-bg').trim()).toBe('#fafafa');
-      expect(frame.style.getPropertyValue('--shop-header-border').trim()).toBe('#101010');
+      expect(frame.style.getPropertyValue('--shop-background').trim()).toBe('#101010');
       expect(frame.style.getPropertyValue('--shop-primary').trim()).toBe('#202020');
-      expect(frame.style.getPropertyValue('--shop-accent').trim()).toBe('#303030');
-      expect(frame.style.getPropertyValue('--shop-component-border').trim()).toBe('#404040');
+      expect(frame.style.getPropertyValue('--shop-highlight').trim()).toBe('#303030');
+      expect(frame.style.getPropertyValue('--shop-card').trim()).toBe('#404040');
+      expect(frame.style.getPropertyValue('--shop-on-header').trim()).not.toBe('');
+      expect(frame.style.getPropertyValue('--shop-foreground').trim()).not.toBe('');
+      expect(frame.style.getPropertyValue('--shop-card-foreground').trim()).not.toBe('');
     }
 
     tabs()[1].click();
@@ -151,7 +177,7 @@ describe('ShopPreview', () => {
     }
   });
 
-  it('uses primary for the brand when it reaches 4.5:1 over the header', () => {
+  it('always uses the readable header text color for the brand name', () => {
     fixture.componentRef.setInput('theme', {
       ...DEFAULT_SHOP_THEME,
       headerBackground: '#ffffff',
@@ -159,23 +185,11 @@ describe('ShopPreview', () => {
     });
     fixture.detectChanges();
 
-    const frame = fixture.nativeElement.querySelector('.shop-frame') as HTMLElement;
-    expect(frame.style.getPropertyValue('--shop-brand').trim()).toBe('#000000');
-  });
+    const brand = fixture.nativeElement.querySelector(
+      '.shop-frame__shop-name',
+    ) as HTMLElement;
+    expect(brand.style.color).toBe('rgb(17, 17, 17)');
 
-  it('falls back to the derived text color when primary lacks contrast', () => {
-    fixture.componentRef.setInput('theme', {
-      ...DEFAULT_SHOP_THEME,
-      headerBackground: '#ffffff',
-      primary: '#eeeeee',
-    });
-    fixture.detectChanges();
-
-    const frame = fixture.nativeElement.querySelector('.shop-frame') as HTMLElement;
-    expect(frame.style.getPropertyValue('--shop-brand').trim()).toBe('#111111');
-  });
-
-  it('derives a light brand color for a dark header', () => {
     fixture.componentRef.setInput('theme', {
       ...DEFAULT_SHOP_THEME,
       headerBackground: '#265047',
@@ -183,8 +197,10 @@ describe('ShopPreview', () => {
     });
     fixture.detectChanges();
 
-    const frame = fixture.nativeElement.querySelector('.shop-frame') as HTMLElement;
-    expect(frame.style.getPropertyValue('--shop-brand').trim()).toBe('#ffffff');
+    const darkBrand = fixture.nativeElement.querySelector(
+      '.shop-frame__shop-name',
+    ) as HTMLElement;
+    expect(darkBrand.style.color).toBe('rgb(255, 255, 255)');
   });
 
   it('shows the shop description at the foot of the catalog frames', () => {
@@ -238,7 +254,7 @@ describe('ShopPreview', () => {
     fixture.componentRef.setInput('logoUrl', '/nuevo-logo.png');
     fixture.componentRef.setInput('theme', {
       ...DEFAULT_SHOP_THEME,
-      accent: '#123456',
+      highlight: '#123456',
     });
     fixture.detectChanges();
 
@@ -249,7 +265,7 @@ describe('ShopPreview', () => {
     for (const frame of frames()) {
       expect(frame.textContent).toContain('Tienda Nueva');
       expect(frame.querySelector('img')?.getAttribute('src')).toBe('/nuevo-logo.png');
-      expect(frame.style.getPropertyValue('--shop-accent').trim()).toBe('#123456');
+      expect(frame.style.getPropertyValue('--shop-highlight').trim()).toBe('#123456');
     }
 
     tabs()[1].click();

@@ -1,0 +1,27 @@
+<fieldset class="flex min-w-0 flex-col gap-3">
+  <legend class="px-1 text-sm font-medium text-foreground">Temas sugeridos</legend>
+
+  <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+    @for (preset of presets; track preset.name) {
+      <button
+        type="button"
+        [attr.aria-label]="'Aplicar tema ' + preset.name"
+        [attr.aria-pressed]="selectedPreset() === preset"
+        [class.border-accent]="selectedPreset() === preset"
+        [class.bg-muted]="selectedPreset() === preset"
+        class="flex min-h-11 min-w-0 cursor-pointer flex-col gap-2 rounded-md border border-border bg-background p-2.5 text-left transition-colors duration-200 ease-out hover:border-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+        (click)="select(preset)"
+      >
+        <span class="truncate text-xs font-medium text-foreground">{{ preset.name }}</span>
+        <span
+          aria-hidden="true"
+          class="flex h-5 w-full overflow-hidden rounded-sm border border-border"
+        >
+          @for (color of colorsOf(preset); track $index) {
+            <span class="h-full min-w-0 flex-1" [style.background-color]="color"></span>
+          }
+        </span>
+      </button>
+    }
+  </div>
+</fieldset>

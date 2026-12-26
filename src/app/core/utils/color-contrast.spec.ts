@@ -2,7 +2,8 @@ import {
   READABLE_DARK_TEXT,
   READABLE_LIGHT_TEXT,
   contrastRatio,
-  pickBrandColor,
+  deriveMutedTextColor,
+  derivePopupBackground,
   pickReadableText,
   relativeLuminance,
 } from './color-contrast';
@@ -34,12 +35,23 @@ describe('color-contrast', () => {
     expect(contrastRatio('#111111', READABLE_LIGHT_TEXT)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('uses primary for the brand when it reaches 4.5:1 over the header', () => {
-    expect(pickBrandColor('#000000', '#ffffff')).toBe('#000000');
+  it('derives a lighter popup background that differs from the base background', () => {
+    const popup = derivePopupBackground('#3f3a35');
+
+    expect(popup).not.toBe('#3f3a35');
+    expect(relativeLuminance(popup)).toBeGreaterThan(relativeLuminance('#3f3a35'));
   });
 
-  it('falls back to derived text when primary lacks contrast', () => {
-    expect(pickBrandColor('#eeeeee', '#ffffff')).toBe(READABLE_DARK_TEXT);
+  it('keeps popup backgrounds distinct even for very light base backgrounds', () => {
+    expect(derivePopupBackground('#ffffff')).not.toBe('#ffffff');
+  });
+
+  it('derives muted text that still reaches 4.5:1 contrast on the surface', () => {
+    for (const background of ['#ffffff', '#3f3a35', '#bd7228', '#123456']) {
+      const muted = deriveMutedTextColor(background);
+
+      expect(contrastRatio(muted, background)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('treats invalid hex values deterministically', () => {

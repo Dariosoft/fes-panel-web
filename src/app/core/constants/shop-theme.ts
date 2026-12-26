@@ -2,83 +2,128 @@ import { ShopTheme } from '../models/shop';
 
 export const DEFAULT_SHOP_THEME: ShopTheme = {
   headerBackground: '#f8f6f3',
-  headerBorder: '#3f3a35',
+  background: '#3f3a35',
   primary: '#5b544e',
-  accent: '#bd7228',
-  componentBorder: '#d9d3cd',
+  highlight: '#bd7228',
+  card: '#d9d3cd',
 };
 
 export const SHOP_COLOR_KEYS = [
   'headerBackground',
-  'headerBorder',
+  'background',
   'primary',
-  'accent',
-  'componentBorder',
+  'highlight',
+  'card',
 ] as const;
 
 export type ShopColorKey = (typeof SHOP_COLOR_KEYS)[number];
 
-export const SHOP_COLOR_PRESETS: Record<ShopColorKey, readonly string[]> = {
-  headerBackground: [
-    '#f7c6c7',
-    '#f9d2b4',
-    '#f4e4a6',
-    '#d7e8a8',
-    '#b7e3c6',
-    '#a9dbe6',
-    '#b8c8ef',
-    '#d0bde8',
-    '#e8b9d3',
-    '#dfccb8',
-  ],
-  headerBorder: [
-    '#b5838d',
-    '#c98b6b',
-    '#c9a227',
-    '#8aa624',
-    '#4f9d8f',
-    '#5b8def',
-    '#7b6cd9',
-    '#a55b9d',
-    '#8d7b6a',
-    '#556270',
-  ],
-  primary: [
-    '#8c5a5a',
-    '#a5633f',
-    '#8a7a2f',
-    '#4f7a4f',
-    '#2f6f73',
-    '#3f5f8f',
-    '#6a5a8f',
-    '#8f5a7a',
-    '#5a5a5a',
-    '#3f3a35',
-  ],
-  accent: [
-    '#f4a6a6',
-    '#f7b267',
-    '#f5d76e',
-    '#a8d5a2',
-    '#7fd1c1',
-    '#8bb8f0',
-    '#a99cf0',
-    '#d59ce8',
-    '#f2a6c8',
-    '#e8c7a0',
-  ],
-  componentBorder: [
-    '#e6c9c9',
-    '#f0d3bd',
-    '#eee3b5',
-    '#d6e6c3',
-    '#c9e6e0',
-    '#cbdcf5',
-    '#d9d3f0',
-    '#ecd3e8',
-    '#e3dcd6',
-    '#d9d3cd',
-  ],
-};
+export interface ShopThemePreset {
+  name: string;
+  theme: ShopTheme;
+}
+
+export const SHOP_THEME_PRESETS: readonly ShopThemePreset[] = [
+  {
+    name: 'Cálido neutro',
+    theme: {
+      headerBackground: '#f8f6f3',
+      background: '#3f3a35',
+      primary: '#5b544e',
+      highlight: '#a85f1f',
+      card: '#d9d3cd',
+    },
+  },
+  {
+    name: 'Bosque oscuro',
+    theme: {
+      headerBackground: '#1f332c',
+      background: '#14201c',
+      primary: '#7fbfa3',
+      highlight: '#e0a458',
+      card: '#263a33',
+    },
+  },
+  {
+    name: 'Océano oscuro',
+    theme: {
+      headerBackground: '#1b2a3a',
+      background: '#111b26',
+      primary: '#7fb3d5',
+      highlight: '#f0a35e',
+      card: '#22384d',
+    },
+  },
+  {
+    name: 'Atardecer',
+    theme: {
+      headerBackground: '#fbefe7',
+      background: '#3b2a28',
+      primary: '#8f4a32',
+      highlight: '#b55a24',
+      card: '#f0dfd5',
+    },
+  },
+  {
+    name: 'Lavanda oscura',
+    theme: {
+      headerBackground: '#2d2740',
+      background: '#1c1829',
+      primary: '#b39ddb',
+      highlight: '#f0a6c8',
+      card: '#3a3250',
+    },
+  },
+  {
+    name: 'Lino claro',
+    theme: {
+      headerBackground: '#f8f3ea',
+      background: '#cfc2ae',
+      primary: '#5a4636',
+      highlight: '#a95a24',
+      card: '#f7f1e8',
+    },
+  },
+  {
+    name: 'Arena oscura',
+    theme: {
+      headerBackground: '#3a3126',
+      background: '#241e16',
+      primary: '#d4b483',
+      highlight: '#6fc2ba',
+      card: '#443b2f',
+    },
+  },
+  {
+    name: 'Ciruela',
+    theme: {
+      headerBackground: '#f9edf2',
+      background: '#332433',
+      primary: '#7d3f5e',
+      highlight: '#b06a20',
+      card: '#efdde6',
+    },
+  },
+  {
+    name: 'Cielo claro',
+    theme: {
+      headerBackground: '#edf5fb',
+      background: '#c5d7e5',
+      primary: '#2f5a7a',
+      highlight: '#b4532a',
+      card: '#f4f9fd',
+    },
+  },
+  {
+    name: 'Oliva oscuro',
+    theme: {
+      headerBackground: '#33311f',
+      background: '#1f1e12',
+      primary: '#c2b56a',
+      highlight: '#e08a5b',
+      card: '#3f3d28',
+    },
+  },
+];
 
 export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;

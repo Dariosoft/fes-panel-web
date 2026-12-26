@@ -58,8 +58,52 @@ export function pickReadableText(backgroundHex: string): string {
   return darkRatio >= lightRatio ? READABLE_DARK_TEXT : READABLE_LIGHT_TEXT;
 }
 
-export function pickBrandColor(primaryHex: string, backgroundHex: string): string {
-  return contrastRatio(primaryHex, backgroundHex) >= MIN_READABLE_RATIO
-    ? primaryHex
-    : pickReadableText(backgroundHex);
+const POPUP_LIGHTEN_AMOUNT = 0.35;
+const POPUP_DIFFERENCE_MIN_RATIO = 1.05;
+const POPUP_FALLBACK_DARKEN_AMOUNT = 0.08;
+
+function toHex([red, green, blue]: [number, number, number]): string {
+  return `#${[red, green, blue]
+    .map((channel) => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+function mixHex(colorA: string, colorB: string, amount: number): string {
+  const [redA, greenA, blueA] = parseHex(colorA);
+  const [redB, greenB, blueB] = parseHex(colorB);
+
+  return toHex([
+    redA + (redB - redA) * amount,
+    greenA + (greenB - greenA) * amount,
+    blueA + (blueB - blueA) * amount,
+  ]);
+}
+
+export function derivePopupBackground(backgroundHex: string): string {
+  const lighter = mixHex(backgroundHex, READABLE_LIGHT_TEXT, POPUP_LIGHTEN_AMOUNT);
+
+  if (contrastRatio(backgroundHex, lighter) >= POPUP_DIFFERENCE_MIN_RATIO) {
+    return lighter;
+  }
+
+  return mixHex(backgroundHex, READABLE_DARK_TEXT, POPUP_FALLBACK_DARKEN_AMOUNT);
+}
+
+export function deriveMutedTextColor(
+  backgroundHex: string,
+  foregroundHex = pickReadableText(backgroundHex),
+): string {
+  let result = foregroundHex;
+  const steps = 20;
+
+  for (let step = 1; step <= steps; step += 1) {
+    const candidate = mixHex(foregroundHex, backgroundHex, step / steps);
+
+    if (contrastRatio(candidate, backgroundHex) < MIN_READABLE_RATIO) {
+      break;
+    }
+    result = candidate;
+  }
+
+  return result;
 }
