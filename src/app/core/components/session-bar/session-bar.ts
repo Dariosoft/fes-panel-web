@@ -14,7 +14,7 @@ export class SessionBar {
   readonly email = input('');
   readonly collapsed = input(false);
 
-  readonly enterWithGoogle = output<void>();
+  readonly openAuthentication = output<void>();
   readonly logout = output<void>();
 
   readonly loginIcon = LogIn;

@@ -11,11 +11,11 @@ describe('SessionBar', () => {
     fixture = TestBed.createComponent(SessionBar);
   });
 
-  it('offers Google entry while there is no session', async () => {
+  it('offers login entry while there is no session', async () => {
     await fixture.whenStable();
 
     const button = fixture.nativeElement.querySelector('button');
-    expect(button.textContent).toContain('Entrar con Google');
+    expect(button.textContent).toContain('Iniciar sesión');
     expect(fixture.nativeElement.textContent).not.toContain('Salir');
   });
 
@@ -30,7 +30,18 @@ describe('SessionBar', () => {
     expect(text).toContain('Ada Lovelace');
     expect(text).toContain('ada@example.com');
     expect(text).toContain('Salir');
-    expect(text).not.toContain('Entrar con Google');
+    expect(text).not.toContain('Iniciar sesión');
+  });
+
+  it('emits openAuthentication when there is no session', async () => {
+    await fixture.whenStable();
+    const emitted = vi.fn();
+    fixture.componentInstance.openAuthentication.subscribe(emitted);
+
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    button.click();
+
+    expect(emitted).toHaveBeenCalledTimes(1);
   });
 
 });

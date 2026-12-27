@@ -12,7 +12,7 @@ describe('CategoriesStore', () => {
   let store: CategoriesStore;
   let httpTesting!: HttpTestingController;
   let authenticated: WritableSignal<boolean>;
-  let enterWithGoogle: ReturnType<typeof vi.fn>;
+  let openAuthentication: ReturnType<typeof vi.fn>;
 
   const baseUrl = `${environment.apiBaseUrl}/panel/categories`;
 
@@ -34,14 +34,14 @@ describe('CategoriesStore', () => {
   beforeEach(() => {
     sessionStorage.clear();
     authenticated = signal(true);
-    enterWithGoogle = vi.fn();
+    openAuthentication = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         {
           provide: Session,
-          useValue: { authenticated, enterWithGoogle },
+          useValue: { authenticated, openAuthentication },
         },
       ],
     });
@@ -281,7 +281,7 @@ describe('CategoriesStore', () => {
     expect(store.sortedCategories().map((category) => category.id)).toEqual(['c2', 'c3']);
   });
 
-  it('remembers a 401, starts login and retries persist once when the session returns', () => {
+  it('remembers a 401, opens authentication and retries persist once when the session returns', () => {
     loadCategories([]);
 
     let failed = false;
@@ -292,7 +292,7 @@ describe('CategoriesStore', () => {
     });
 
     expect(failed).toBe(true);
-    expect(enterWithGoogle).toHaveBeenCalled();
+    expect(openAuthentication).toHaveBeenCalled();
     expect(store.saving()).toBe(false);
     expect(sessionStorage.getItem(CATEGORY_STORAGE_KEYS.pendingOperation)).toContain('Mates');
 

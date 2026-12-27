@@ -1,6 +1,15 @@
 import { NgClass } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import {
   Boxes,
   House,
@@ -14,9 +23,12 @@ import {
   Tags,
   X,
 } from 'lucide-angular';
+import { filter, map } from 'rxjs';
 import { SessionBar } from './core/components/session-bar/session-bar';
 import { ToastOutlet } from './core/components/toast-outlet/toast-outlet';
 import { Session } from './core/services/session/session';
+
+const FULL_SCREEN_ROUTE_PATTERN = /^\/auth(?:\/|\?|$)/;
 
 @Component({
   selector: 'app-root',
@@ -36,9 +48,26 @@ import { Session } from './core/services/session/session';
   },
 })
 export class App {
+  private readonly router = inject(Router);
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter(
+        (event) =>
+          event instanceof NavigationEnd ||
+          event instanceof NavigationCancel ||
+          event instanceof NavigationError,
+      ),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
   protected readonly session = inject(Session);
   protected readonly collapsed = signal(false);
   protected readonly menuOpen = signal(false);
+  protected readonly fullScreen = computed(() =>
+    FULL_SCREEN_ROUTE_PATTERN.test(this.currentUrl()),
+  );
   protected readonly inicioIcon = House;
   protected readonly catalogIcon = Boxes;
   protected readonly shopIcon = Store;

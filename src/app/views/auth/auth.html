@@ -1,0 +1,83 @@
+<section class="auth-shell" aria-label="Autenticación">
+  <div class="auth-card">
+    <header class="auth-header">
+      <img class="auth-logo" src="/favicon.svg" alt="" aria-hidden="true" />
+      <div>
+        <p class="auth-brand">Friendly E-Shop</p>
+        <h1 class="auth-title">Acceso al panel</h1>
+      </div>
+    </header>
+
+    @if (session.authenticated()) {
+      <p class="auth-status" role="status" aria-live="polite">Redirigiendo…</p>
+    } @else {
+      <div class="auth-tabs" role="tablist" aria-label="Opciones de acceso">
+        <button
+          type="button"
+          role="tab"
+          data-tab="login"
+          id="auth-tab-login"
+          aria-controls="auth-panel-login"
+          [attr.aria-selected]="activeTab() === 'login'"
+          [attr.tabindex]="activeTab() === 'login' ? 0 : -1"
+          class="auth-tab focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [class.auth-tab-active]="activeTab() === 'login'"
+          (click)="selectTab('login')"
+          (keydown)="onTabKeydown($event, 'login')"
+        >
+          Iniciar sesión
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-tab="register"
+          id="auth-tab-register"
+          aria-controls="auth-panel-register"
+          [attr.aria-selected]="activeTab() === 'register'"
+          [attr.tabindex]="activeTab() === 'register' ? 0 : -1"
+          class="auth-tab focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [class.auth-tab-active]="activeTab() === 'register'"
+          (click)="selectTab('register')"
+          (keydown)="onTabKeydown($event, 'register')"
+        >
+          Crear cuenta
+        </button>
+      </div>
+
+      @if (activeTab() === 'login') {
+        <div
+          id="auth-panel-login"
+          role="tabpanel"
+          aria-labelledby="auth-tab-login"
+          class="auth-panel"
+        >
+          @if (recoveryOpen()) {
+            <app-recovery-form (backToLogin)="closeRecovery()" />
+          } @else {
+            <app-login-form (recoveryRequested)="openRecovery()" />
+          }
+        </div>
+      } @else {
+        <div
+          id="auth-panel-register"
+          role="tabpanel"
+          aria-labelledby="auth-tab-register"
+          class="auth-panel"
+        >
+          <app-register-form
+            (loginRequested)="selectTab('login')"
+            (recoveryRequested)="openRecovery()"
+          />
+        </div>
+      }
+
+      <div class="auth-actions">
+        <button type="button" class="auth-secondary-button focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring" (click)="continueWithGoogle()">
+          <lucide-icon [img]="googleIcon" [size]="18" aria-hidden="true" />
+          Continuar con Google
+        </button>
+        <button type="button" class="auth-secondary-button focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring" (click)="cancel()">Cancelar</button>
+      </div>
+    }
+  </div>
+</section>

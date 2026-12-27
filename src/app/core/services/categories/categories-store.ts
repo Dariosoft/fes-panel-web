@@ -115,7 +115,7 @@ export class CategoriesStore {
   private fail(error: unknown, operation: PendingCategoryOperation): Observable<never> {
     if (error instanceof HttpErrorResponse && error.status === 401) {
       this.recovery.remember(operation);
-      this.session.enterWithGoogle();
+      this.session.openAuthentication();
     }
     return throwError(() => error);
   }
