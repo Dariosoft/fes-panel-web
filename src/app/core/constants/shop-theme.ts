@@ -2,10 +2,10 @@ import { ShopTheme } from '../models/shop';
 
 export const DEFAULT_SHOP_THEME: ShopTheme = {
   headerBackground: '#f8f6f3',
-  background: '#3f3a35',
+  background: '#e9dbcd',
   primary: '#5b544e',
   highlight: '#bd7228',
-  card: '#d9d3cd',
+  card: '#f5f5f5',
 };
 
 export const SHOP_COLOR_KEYS = [
@@ -33,7 +33,7 @@ type ShopThemeDefinition = readonly [
 ];
 
 const SHOP_THEME_DEFINITIONS: readonly ShopThemeDefinition[] = [
-  ['Cálido neutro', '#f8f6f3', '#3f3a35', '#5b544e', '#a85f1f', '#d9d3cd'],
+  ['Cálido neutro', '#f8f6f3', '#e9dbcd', '#5b544e', '#a85f1f', '#f5f5f5'],
   ['Bosque oscuro', '#1f332c', '#14201c', '#7fbfa3', '#e0a458', '#263a33'],
   ['Océano oscuro', '#1b2a3a', '#111b26', '#7fb3d5', '#f0a35e', '#22384d'],
   ['Atardecer', '#fbefe7', '#3b2a28', '#8f4a32', '#b55a24', '#f0dfd5'],

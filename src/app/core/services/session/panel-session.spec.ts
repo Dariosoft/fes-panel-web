@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { environment } from '../../../../environments/environment';
+import { csrfInterceptor } from '../../interceptors/csrf.interceptor';
 import { ExternalNavigation } from '../navigation/external-navigation';
 import { PanelSession } from './panel-session';
 
@@ -14,9 +15,10 @@ describe('PanelSession', () => {
 
   beforeEach(() => {
     externalNavigation = { navigateTo: vi.fn() };
+    document.cookie = 'XSRF-TOKEN=csrf-token; path=/';
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([csrfInterceptor])),
         provideHttpClientTesting(),
         { provide: ExternalNavigation, useValue: externalNavigation },
       ],
@@ -27,23 +29,26 @@ describe('PanelSession', () => {
 
   afterEach(() => {
     httpTesting.verify();
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
   });
 
-  it('gets the current panel identity session with credentials', () => {
+  it('gets the current panel identity session with credentials without CSRF header', () => {
     panelSession.getSession().subscribe();
 
     const request = httpTesting.expectOne(sessionUrl);
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.has('X-XSRF-TOKEN')).toBe(false);
     request.flush({ authenticated: false });
   });
 
-  it('deletes the current panel identity session with credentials', () => {
+  it('deletes the current panel identity session with credentials and CSRF header', () => {
     panelSession.logout().subscribe();
 
     const request = httpTesting.expectOne(sessionUrl);
     expect(request.request.method).toBe('DELETE');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token');
     request.flush({ authenticated: false });
   });
 
@@ -53,6 +58,7 @@ describe('PanelSession', () => {
     const request = httpTesting.expectOne(`${identityBaseUrl}/login`);
     expect(request.request.method).toBe('POST');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token');
     expect(request.request.body).toEqual({
       email: 'ada@example.com',
       password: 'secreta123',
@@ -64,8 +70,8 @@ describe('PanelSession', () => {
   it('registers with return_to and does not send a confirmation field', () => {
     panelSession
       .register({
-        name: 'Ada',
-        surname: 'Lovelace',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         email: 'ada@example.com',
         password: 'secreta123',
         phone: '+54 11 1234-5678',
@@ -76,9 +82,10 @@ describe('PanelSession', () => {
     const request = httpTesting.expectOne(`${identityBaseUrl}/register`);
     expect(request.request.method).toBe('POST');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token');
     expect(request.request.body).toEqual({
-      name: 'Ada',
-      surname: 'Lovelace',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
       email: 'ada@example.com',
       password: 'secreta123',
       phone: '+54 11 1234-5678',
@@ -96,6 +103,7 @@ describe('PanelSession', () => {
     const request = httpTesting.expectOne(`${identityBaseUrl}/verify-email/resend`);
     expect(request.request.method).toBe('POST');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token');
     expect(request.request.body).toEqual({
       email: 'ada@example.com',
       return_to: '/shop',
@@ -111,6 +119,7 @@ describe('PanelSession', () => {
     const request = httpTesting.expectOne(`${identityBaseUrl}/password/forgot`);
     expect(request.request.method).toBe('POST');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token');
     expect(request.request.body).toEqual({
       email: 'ada@example.com',
       return_to: '/categories',
@@ -127,6 +136,7 @@ describe('PanelSession', () => {
     const request = httpTesting.expectOne(`${identityBaseUrl}/verify-email`);
     expect(request.request.method).toBe('POST');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token');
     expect(request.request.body).toEqual({ token: 'token-123' });
     request.flush({ return_to: '/catalog' });
 
@@ -144,6 +154,7 @@ describe('PanelSession', () => {
     const request = httpTesting.expectOne(`${identityBaseUrl}/password/reset`);
     expect(request.request.method).toBe('POST');
     expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.get('X-XSRF-TOKEN')).toBe('csrf-token');
     expect(request.request.body).toEqual({
       token: 'token-123',
       password: 'nuevaClave1',
@@ -177,8 +188,8 @@ describe('PanelSession', () => {
     panelSession.login({ email: 'ada@example.com', password: 'secreta123' }).subscribe();
     panelSession
       .register({
-        name: 'Ada',
-        surname: 'Lovelace',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
         email: 'ada@example.com',
         password: 'secreta123',
         return_to: '/',

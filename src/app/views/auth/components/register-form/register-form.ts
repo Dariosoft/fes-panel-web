@@ -79,8 +79,8 @@ export class RegisterForm {
   private buildRequest(): RegisterRequest {
     const value = this.form.getRawValue();
     const request: RegisterRequest = {
-      name: value.name.trim(),
-      surname: value.surname.trim(),
+      firstName: value.name.trim(),
+      lastName: value.surname.trim(),
       email: value.email.trim(),
       password: value.password,
       return_to: this.returnRoute.current(),

@@ -133,8 +133,8 @@ describe('RegisterForm', () => {
     submit();
 
     expect(panelSession.register).toHaveBeenCalledWith({
-      name: 'Ada',
-      surname: 'Lovelace',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
       email: 'ada@example.com',
       password: 'secreta123',
       phone: '+54 (11) 1234-5678',

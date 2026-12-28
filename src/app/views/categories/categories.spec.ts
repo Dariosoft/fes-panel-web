@@ -314,11 +314,11 @@ describe('CategoriesView', () => {
     const borderCheckbox = fixture.nativeElement.querySelector(
       'input[aria-label="Usar marcos de Mates"]',
     ) as HTMLInputElement;
-    expect(backgroundInput.value).toBe('#d9d3cd');
+    expect(backgroundInput.value).toBe('#f5f5f5');
     expect(borderInput.value).toBe('#123456');
     expect(backgroundCheckbox.checked).toBe(true);
     expect(borderCheckbox.checked).toBe(true);
-    expect(node.style.backgroundColor).toBe('rgb(217, 211, 205)');
+    expect(node.style.backgroundColor).toBe('rgb(245, 245, 245)');
     expect(node.style.borderColor).toBe('rgb(18, 52, 86)');
 
     backgroundInput.value = '#abcdef';
@@ -343,23 +343,23 @@ describe('CategoriesView', () => {
     expect(fixture.componentInstance.draftCategories()[0].borderColorEnabled).toBe(false);
     expect(backgroundInput.disabled).toBe(true);
     expect(borderInput.disabled).toBe(true);
-    expect(backgroundInput.value).toBe('#3f3a35');
+    expect(backgroundInput.value).toBe('#e9dbcd');
     expect(borderInput.value).toBe('#654321');
-    expect(node.style.backgroundColor).toBe('rgb(63, 58, 53)');
+    expect(node.style.backgroundColor).toBe('rgb(233, 219, 205)');
     expect(node.style.borderColor).toBe('transparent');
 
     findButton('Restaurar colores').click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.draftCategories()[0].backgroundColor).toBe('#d9d3cd');
+    expect(fixture.componentInstance.draftCategories()[0].backgroundColor).toBe('#f5f5f5');
     expect(fixture.componentInstance.draftCategories()[0].borderColor).toBe('#123456');
     expect(fixture.componentInstance.draftCategories()[0].backgroundColorEnabled).toBe(true);
     expect(fixture.componentInstance.draftCategories()[0].borderColorEnabled).toBe(true);
     expect(backgroundInput.disabled).toBe(false);
     expect(borderInput.disabled).toBe(false);
-    expect(backgroundInput.value).toBe('#d9d3cd');
+    expect(backgroundInput.value).toBe('#f5f5f5');
     expect(borderInput.value).toBe('#123456');
-    expect(node.style.backgroundColor).toBe('rgb(217, 211, 205)');
+    expect(node.style.backgroundColor).toBe('rgb(245, 245, 245)');
     expect(node.style.borderColor).toBe('rgb(18, 52, 86)');
     expect(findButton('Guardar categorías').disabled).toBe(true);
   });
@@ -710,8 +710,8 @@ describe('CategoriesView', () => {
     fixture.detectChanges();
 
     expect(store.persist).toHaveBeenCalledWith([
-      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#d9d3cd', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
-      { id: 'c1', name: 'Ofertas', order: 2, backgroundColor: '#d9d3cd', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#f5f5f5', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: 'c1', name: 'Ofertas', order: 2, backgroundColor: '#f5f5f5', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
     expect(toastService.success).toHaveBeenCalledWith('Categorías guardadas correctamente.');
     expect(findButton('Guardar categorías').disabled).toBe(true);
@@ -825,8 +825,8 @@ describe('CategoriesView', () => {
     await fixture.whenStable();
 
     expect(store.persist).toHaveBeenCalledWith([
-      { id: null, name: 'Mates', order: 1, backgroundColor: '#d9d3cd', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
-      { id: null, name: 'Termos', order: 2, backgroundColor: '#d9d3cd', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: null, name: 'Mates', order: 1, backgroundColor: '#f5f5f5', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: null, name: 'Termos', order: 2, backgroundColor: '#f5f5f5', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
   });
 
@@ -883,7 +883,7 @@ describe('CategoriesView', () => {
     await fixture.whenStable();
 
     expect(store.persist).toHaveBeenCalledWith([
-      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#d9d3cd', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
+      { id: 'c2', name: 'Termos', order: 1, backgroundColor: '#f5f5f5', borderColor: '#5b544e', backgroundColorEnabled: true, borderColorEnabled: true },
     ]);
   });
 
