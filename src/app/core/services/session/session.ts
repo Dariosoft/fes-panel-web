@@ -1,14 +1,17 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { timeout } from 'rxjs';
+import { Observable, catchError, tap, throwError, timeout } from 'rxjs';
 import { SESSION_STATUS, SessionStatus } from '../../constants/session-status';
-import { AuthenticatedSessionProfile } from '../../models/session-profile';
+import { AuthenticatedSessionProfile, SessionProfile } from '../../models/session-profile';
 import { resolveBackendErrorMessage } from '../../utils/backend-error-message';
+import { safePanelPath } from '../../utils/return-to';
+import { AuthReturnRoute } from '../auth/auth-return-route';
 import { ExternalNavigation } from '../navigation/external-navigation';
 import { ToastService } from '../toast/toast.service';
 import { PanelSession } from './panel-session';
 
 const LOGIN_ERROR_PARAM = 'login_error';
+const AUTH_ROUTE_PREFIX = '/auth';
 
 @Injectable({ providedIn: 'root' })
 export class Session {
@@ -16,6 +19,7 @@ export class Session {
   private readonly router = inject(Router);
   private readonly externalNavigation = inject(ExternalNavigation);
   private readonly toast = inject(ToastService);
+  private readonly returnRoute = inject(AuthReturnRoute);
 
   private readonly statusSignal = signal<SessionStatus>(SESSION_STATUS.anonymous);
   private readonly profileSignal = signal<AuthenticatedSessionProfile | null>(null);
@@ -36,11 +40,7 @@ export class Session {
       .pipe(timeout(5000))
       .subscribe({
         next: (session) => {
-          if (session.authenticated && session.name && session.email) {
-            this.setAuthenticated(session);
-          } else {
-            this.setAnonymous();
-          }
+          this.applyProfile(session);
           this.applyLoginErrorFromUrl();
           this.resolveHydrated();
         },
@@ -56,8 +56,26 @@ export class Session {
       });
   }
 
+  refresh(): Observable<SessionProfile> {
+    return this.panelSession.getSession().pipe(
+      tap((session) => this.applyProfile(session)),
+      catchError((error: unknown) => {
+        this.setAnonymous();
+        return throwError(() => error);
+      }),
+    );
+  }
+
+  openAuthentication(): void {
+    const currentPath = safePanelPath(this.router.url);
+    if (currentPath && !currentPath.startsWith(AUTH_ROUTE_PREFIX)) {
+      this.returnRoute.remember(currentPath);
+    }
+    void this.router.navigate(['/auth']);
+  }
+
   enterWithGoogle(): void {
-    this.panelSession.enterWithGoogle(this.currentPath());
+    this.panelSession.enterWithGoogle(this.returnRoute.current());
   }
 
   logout(): void {
@@ -71,9 +89,12 @@ export class Session {
     });
   }
 
-  private currentPath(): string {
-    const url = this.router.url;
-    return url.startsWith('/') ? url : `/${url}`;
+  private applyProfile(profile: SessionProfile): void {
+    if (profile.authenticated && profile.name && profile.email) {
+      this.setAuthenticated(profile);
+    } else {
+      this.setAnonymous();
+    }
   }
 
   private applyLoginErrorFromUrl(): boolean {

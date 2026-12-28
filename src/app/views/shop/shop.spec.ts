@@ -37,7 +37,7 @@ describe('ShopView', () => {
     save: ReturnType<typeof vi.fn>;
   };
   let authenticated: boolean;
-  let enterWithGoogle: ReturnType<typeof vi.fn>;
+  let openAuthentication: ReturnType<typeof vi.fn>;
   let toastService: {
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
@@ -56,7 +56,7 @@ describe('ShopView', () => {
   const configure = async (): Promise<void> => {
     TestBed.configureTestingModule({
       providers: [
-        { provide: Session, useValue: { authenticated: () => authenticated, enterWithGoogle } },
+        { provide: Session, useValue: { authenticated: () => authenticated, openAuthentication } },
         { provide: ShopStore, useValue: store },
         { provide: ToastService, useValue: toastService },
       ],
@@ -118,7 +118,7 @@ describe('ShopView', () => {
       save: vi.fn(() => of(shop)),
     };
     authenticated = true;
-    enterWithGoogle = vi.fn();
+    openAuthentication = vi.fn();
     toastService = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   });
 
@@ -128,11 +128,12 @@ describe('ShopView', () => {
 
     expect(store.load).not.toHaveBeenCalled();
     expect(text()).toContain('Iniciá sesión para gestionar tu tienda.');
+    expect(text()).not.toContain('Entrar con Google');
     expect(fixture.nativeElement.querySelector('#shop-form')).toBeNull();
     expect(fixture.nativeElement.querySelector('app-shop-preview')).toBeNull();
 
-    findButton('Entrar con Google').click();
-    expect(enterWithGoogle).toHaveBeenCalled();
+    findButton('Iniciar sesión').click();
+    expect(openAuthentication).toHaveBeenCalled();
   });
 
   it('shows an accessible loading state', async () => {

@@ -1,0 +1,52 @@
+<form class="flex min-w-0 flex-col gap-3" [formGroup]="form" (ngSubmit)="submit()">
+  <div class="flex min-w-0 flex-col gap-2">
+    <label for="resend-email" class="text-sm font-medium text-foreground">
+      Correo electrónico
+    </label>
+    <input
+      id="resend-email"
+      type="email"
+      formControlName="email"
+      autocomplete="email"
+      class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+      [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+      [attr.aria-describedby]="
+        form.controls.email.touched && form.controls.email.invalid ? 'resend-email-error' : null
+      "
+    />
+    @if (form.controls.email.touched && form.controls.email.errors?.['required']) {
+      <p id="resend-email-error" class="text-xs text-destructive" role="alert">
+        {{ messages.required }}
+      </p>
+    }
+    @if (form.controls.email.touched && form.controls.email.errors?.['email']) {
+      <p id="resend-email-error" class="text-xs text-destructive" role="alert">
+        {{ messages.email }}
+      </p>
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <p class="text-sm text-destructive" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (confirmationMessage()) {
+    <p class="text-sm leading-6 text-foreground" role="status" aria-live="polite">
+      {{ confirmationMessage() }}
+    </p>
+  }
+
+  <button
+    type="submit"
+    class="inline-flex min-h-11 items-center justify-center rounded-md border border-accent px-4 text-sm font-medium text-accent focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+    [disabled]="submitting()"
+  >
+    {{ submitting() ? 'Enviando…' : 'Reenviar verificación' }}
+  </button>
+
+  @if (submitting()) {
+    <p class="text-xs text-muted-foreground" role="status" aria-live="polite">
+      Enviando verificación…
+    </p>
+  }
+</form>

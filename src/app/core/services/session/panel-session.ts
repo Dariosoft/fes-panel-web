@@ -2,6 +2,15 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import {
+  LoginRequest,
+  PasswordRecoveryRequest,
+  RegisterRequest,
+  ResendVerificationRequest,
+  ResetPasswordRequest,
+  ResetPasswordResponse,
+  VerifyEmailResponse,
+} from '../../models/auth';
 import { SessionProfile } from '../../models/session-profile';
 import { ExternalNavigation } from '../navigation/external-navigation';
 
@@ -23,9 +32,48 @@ export class PanelSession {
     });
   }
 
-  enterWithGoogle(returnTo?: string): void {
-    const base = `${this.identityBaseUrl}/login/google`;
-    const url = returnTo ? `${base}?return_to=${encodeURIComponent(returnTo)}` : base;
+  login(input: LoginRequest): Observable<void> {
+    return this.http.post<void>(`${this.identityBaseUrl}/login`, input, {
+      withCredentials: true,
+    });
+  }
+
+  register(input: RegisterRequest): Observable<VerifyEmailResponse> {
+    return this.http.post<VerifyEmailResponse>(`${this.identityBaseUrl}/register`, input, {
+      withCredentials: true,
+    });
+  }
+
+  resendVerification(input: ResendVerificationRequest): Observable<void> {
+    return this.http.post<void>(`${this.identityBaseUrl}/verify-email/resend`, input, {
+      withCredentials: true,
+    });
+  }
+
+  requestPasswordRecovery(input: PasswordRecoveryRequest): Observable<void> {
+    return this.http.post<void>(`${this.identityBaseUrl}/password/forgot`, input, {
+      withCredentials: true,
+    });
+  }
+
+  verifyEmail(token: string): Observable<VerifyEmailResponse> {
+    return this.http.post<VerifyEmailResponse>(
+      `${this.identityBaseUrl}/verify-email`,
+      { token },
+      { withCredentials: true },
+    );
+  }
+
+  resetPassword(input: ResetPasswordRequest): Observable<ResetPasswordResponse> {
+    return this.http.post<ResetPasswordResponse>(
+      `${this.identityBaseUrl}/password/reset`,
+      { token: input.token, password: input.password },
+      { withCredentials: true },
+    );
+  }
+
+  enterWithGoogle(returnTo: string): void {
+    const url = `${this.identityBaseUrl}/login/google?return_to=${encodeURIComponent(returnTo)}`;
     this.externalNavigation.navigateTo(url);
   }
 }

@@ -45,7 +45,7 @@ describe('shopUnsavedChangesGuard', () => {
       providers: [
         {
           provide: Session,
-          useValue: { authenticated: () => true, enterWithGoogle: vi.fn() },
+          useValue: { authenticated: () => true, openAuthentication: vi.fn() },
         },
         { provide: ShopStore, useValue: store },
         {

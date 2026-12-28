@@ -3,12 +3,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { environment } from '../../../../environments/environment';
+import { AuthReturnRoute } from '../auth/auth-return-route';
 import { ExternalNavigation } from '../navigation/external-navigation';
 import { ToastService } from '../toast/toast.service';
 import { Session } from './session';
 
 describe('Session', () => {
   let session: Session;
+  let returnRoute: AuthReturnRoute;
   let httpTesting: HttpTestingController;
   let router: {
     url: string;
@@ -22,6 +24,12 @@ describe('Session', () => {
     info: ReturnType<typeof vi.fn>;
   };
   const sessionUrl = `${environment.apiBaseUrl}/panel/identity/session`;
+  const authenticatedProfile = {
+    authenticated: true as const,
+    id: 'user-1',
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+  };
 
   beforeEach(() => {
     router = {
@@ -43,6 +51,7 @@ describe('Session', () => {
       ],
     });
     session = TestBed.inject(Session);
+    returnRoute = TestBed.inject(AuthReturnRoute);
     httpTesting = TestBed.inject(HttpTestingController);
   });
 
@@ -54,12 +63,7 @@ describe('Session', () => {
     session.hydrate();
     const request = httpTesting.expectOne(sessionUrl);
     expect(request.request.withCredentials).toBe(true);
-    request.flush({
-      authenticated: true,
-      id: 'user-1',
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-    });
+    request.flush(authenticatedProfile);
 
     expect(session.authenticated()).toBe(true);
     expect(session.profile()?.name).toBe('Ada Lovelace');
@@ -117,14 +121,65 @@ describe('Session', () => {
     });
   });
 
+  it('refreshes the session profile and marks the user authenticated', () => {
+    let profile: unknown;
+    session.refresh().subscribe((response) => (profile = response));
+
+    const request = httpTesting.expectOne(sessionUrl);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush(authenticatedProfile);
+
+    expect(profile).toEqual(authenticatedProfile);
+    expect(session.authenticated()).toBe(true);
+    expect(session.profile()?.email).toBe('ada@example.com');
+    expect(toastService.error).not.toHaveBeenCalled();
+  });
+
+  it('refreshes to anonymous when the session is no longer authenticated', () => {
+    session.refresh().subscribe();
+    httpTesting.expectOne(sessionUrl).flush({ authenticated: false });
+
+    expect(session.authenticated()).toBe(false);
+    expect(session.profile()).toBeNull();
+  });
+
+  it('marks the session anonymous and propagates the error when refresh fails', () => {
+    let failure: unknown;
+    session.refresh().subscribe({ error: (error: unknown) => (failure = error) });
+
+    httpTesting.expectOne(sessionUrl).flush('error', {
+      status: 503,
+      statusText: 'Service Unavailable',
+    });
+
+    expect(failure).toBeDefined();
+    expect(session.authenticated()).toBe(false);
+    expect(session.profile()).toBeNull();
+  });
+
+  it('remembers the current panel route and navigates to /auth when opening authentication', () => {
+    router.url = '/catalog?page=2';
+
+    session.openAuthentication();
+
+    expect(returnRoute.current()).toBe('/catalog?page=2');
+    expect(router.navigate).toHaveBeenCalledWith(['/auth']);
+  });
+
+  it('does not overwrite the return route when opening authentication from /auth', () => {
+    returnRoute.remember('/shop');
+    router.url = '/auth';
+
+    session.openAuthentication();
+
+    expect(returnRoute.current()).toBe('/shop');
+    expect(router.navigate).toHaveBeenCalledWith(['/auth']);
+  });
+
   it('logs out to anonymous on success', () => {
     session.hydrate();
-    httpTesting.expectOne(sessionUrl).flush({
-      authenticated: true,
-      id: 'user-1',
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-    });
+    httpTesting.expectOne(sessionUrl).flush(authenticatedProfile);
 
     session.logout();
     const request = httpTesting.expectOne(sessionUrl);
@@ -140,12 +195,7 @@ describe('Session', () => {
 
   it('keeps authenticated state and shows notice when logout fails', () => {
     session.hydrate();
-    httpTesting.expectOne(sessionUrl).flush({
-      authenticated: true,
-      id: 'user-1',
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-    });
+    httpTesting.expectOne(sessionUrl).flush(authenticatedProfile);
 
     session.logout();
     httpTesting.expectOne(sessionUrl).flush('error', {
@@ -161,12 +211,7 @@ describe('Session', () => {
 
   it('shows the backend message when logout fails', () => {
     session.hydrate();
-    httpTesting.expectOne(sessionUrl).flush({
-      authenticated: true,
-      id: 'user-1',
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-    });
+    httpTesting.expectOne(sessionUrl).flush(authenticatedProfile);
 
     session.logout();
     httpTesting.expectOne(sessionUrl).flush(
@@ -182,11 +227,43 @@ describe('Session', () => {
     );
   });
 
-  it('navigates to panel Google login on enterWithGoogle', () => {
+  it('navigates to panel Google login with the panel root by default', () => {
     session.enterWithGoogle();
 
     expect(externalNavigation.navigateTo).toHaveBeenCalledWith(
       `${environment.apiBaseUrl}/panel/identity/login/google?return_to=%2F`,
+    );
+  });
+
+  it('does not persist account data, passwords or tokens in browser storage', () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+
+    try {
+      session.hydrate();
+      httpTesting.expectOne(sessionUrl).flush(authenticatedProfile);
+      session.refresh().subscribe();
+      httpTesting.expectOne(sessionUrl).flush(authenticatedProfile);
+      session.logout();
+      httpTesting.expectOne(sessionUrl).flush({ authenticated: false });
+
+      expect(setItem).not.toHaveBeenCalled();
+      expect(localStorage.length).toBe(0);
+      expect(sessionStorage.length).toBe(0);
+      expect(document.cookie).toBe('');
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it('uses the remembered route when continuing with Google', () => {
+    returnRoute.remember('/categories');
+
+    session.enterWithGoogle();
+
+    expect(externalNavigation.navigateTo).toHaveBeenCalledWith(
+      `${environment.apiBaseUrl}/panel/identity/login/google?return_to=%2Fcategories`,
     );
   });
 });

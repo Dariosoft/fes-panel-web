@@ -1,0 +1,99 @@
+<form class="flex min-w-0 flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()">
+  <div class="flex min-w-0 flex-col gap-2">
+    <label for="login-email" class="text-sm font-medium text-foreground">Correo electrónico</label>
+    <input
+      id="login-email"
+      type="email"
+      formControlName="email"
+      autocomplete="email"
+      class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+      [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+      [attr.aria-describedby]="
+        form.controls.email.touched && form.controls.email.invalid ? 'login-email-error' : null
+      "
+    />
+    @if (form.controls.email.touched && form.controls.email.errors?.['required']) {
+      <p id="login-email-error" class="text-xs text-destructive" role="alert">
+        {{ messages.required }}
+      </p>
+    }
+    @if (form.controls.email.touched && form.controls.email.errors?.['email']) {
+      <p id="login-email-error" class="text-xs text-destructive" role="alert">
+        {{ messages.email }}
+      </p>
+    }
+  </div>
+
+  <div class="flex min-w-0 flex-col gap-2">
+    <label for="login-password" class="text-sm font-medium text-foreground">Contraseña</label>
+    <div class="relative">
+      <input
+        id="login-password"
+        [type]="showPassword() ? 'text' : 'password'"
+        formControlName="password"
+        autocomplete="current-password"
+        class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 pr-11 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+        [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+        [attr.aria-describedby]="
+          form.controls.password.touched && form.controls.password.invalid
+            ? 'login-password-error'
+            : null
+        "
+      />
+      <button
+        type="button"
+        class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+        [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+        [attr.aria-pressed]="showPassword()"
+        aria-controls="login-password"
+        (click)="togglePassword()"
+      >
+        <lucide-icon
+          [img]="showPassword() ? eyeOffIcon : eyeIcon"
+          [size]="18"
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+    @if (form.controls.password.touched && form.controls.password.invalid) {
+      <p id="login-password-error" class="text-xs text-destructive" role="alert">
+        {{ messages.required }}
+      </p>
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <p class="text-sm text-destructive" role="alert">{{ errorMessage() }}</p>
+  }
+
+  <button
+    type="submit"
+    class="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+    [disabled]="submitting()"
+  >
+    {{ submitting() ? 'Ingresando…' : 'Iniciar sesión' }}
+  </button>
+
+  @if (submitting()) {
+    <p class="text-xs text-muted-foreground" role="status" aria-live="polite">
+      Verificando tus datos…
+    </p>
+  }
+
+  <button
+    type="button"
+    class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+    (click)="recoveryRequested.emit()"
+  >
+    Recuperar contraseña
+  </button>
+</form>
+
+@if (emailNotVerified()) {
+  <div class="mt-3 flex flex-col gap-2 rounded-md border border-border bg-muted/40 p-3">
+    <p class="text-sm text-muted-foreground">
+      Podés pedir un nuevo correo de verificación para continuar.
+    </p>
+    <app-resend-verification [email]="form.controls.email.value" />
+  </div>
+}

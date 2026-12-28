@@ -9,6 +9,26 @@ export const routes: Routes = [
     title: 'Friendly E-Shop | Panel',
   },
   {
+    path: 'auth/verify-email',
+    loadComponent: () =>
+      import('./views/auth/verify-email').then((module) => module.VerifyEmailView),
+    title: 'Verificar email | Friendly E-Shop',
+    data: { fullScreen: true },
+  },
+  {
+    path: 'auth/reset-password',
+    loadComponent: () =>
+      import('./views/auth/reset-password').then((module) => module.ResetPasswordView),
+    title: 'Restablecer contraseña | Friendly E-Shop',
+    data: { fullScreen: true },
+  },
+  {
+    path: 'auth',
+    loadComponent: () => import('./views/auth/auth').then((module) => module.AuthView),
+    title: 'Iniciar sesión | Friendly E-Shop',
+    data: { fullScreen: true },
+  },
+  {
     path: 'catalog',
     loadComponent: () =>
       import('./views/catalog-list/catalog-list').then((module) => module.CatalogListView),

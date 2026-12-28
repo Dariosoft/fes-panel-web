@@ -8,7 +8,10 @@ import { App } from './app';
 import { Session } from './core/services/session/session';
 
 describe('App routes', () => {
+  let openAuthentication: ReturnType<typeof vi.fn>;
+
   const configure = (authenticated: boolean): void => {
+    openAuthentication = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -20,6 +23,7 @@ describe('App routes', () => {
             authenticated: () => authenticated,
             profile: () => null,
             enterWithGoogle: () => undefined,
+            openAuthentication,
             logout: () => undefined,
           },
         },
@@ -133,5 +137,91 @@ describe('App routes', () => {
 
     expect(document.title).toBe('Categorías | Friendly E-Shop');
     expect(document.body.textContent).toContain('Iniciá sesión para gestionar tus categorías.');
+  });
+
+  it('opens the authentication route with its Spanish document title', async () => {
+    configure(false);
+
+    const harness = await RouterTestingHarness.create('/auth');
+
+    expect(document.title).toBe('Iniciar sesión | Friendly E-Shop');
+    expect(harness.routeNativeElement?.textContent).toContain('Iniciar sesión');
+  });
+
+  it('opens the email verification route with its Spanish document title', async () => {
+    configure(false);
+
+    const harness = await RouterTestingHarness.create('/auth/verify-email?token=abc');
+
+    expect(document.title).toBe('Verificar email | Friendly E-Shop');
+    expect(harness.routeNativeElement?.textContent).toContain('Verificar email');
+  });
+
+  it('opens the password reset route with its Spanish document title', async () => {
+    configure(false);
+
+    const harness = await RouterTestingHarness.create('/auth/reset-password?token=abc');
+
+    expect(document.title).toBe('Restablecer contraseña | Friendly E-Shop');
+    expect(harness.routeNativeElement?.textContent).toContain('Restablecer contraseña');
+  });
+
+  it('hides the admin shell on full-screen authentication routes', async () => {
+    configure(false);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/auth');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const nativeElement: HTMLElement = fixture.nativeElement;
+    expect(nativeElement.querySelector('aside')).toBeNull();
+    expect(nativeElement.querySelector('app-session-bar')).toBeNull();
+    expect(nativeElement.querySelector('button[aria-label="Abrir menú"]')).toBeNull();
+    expect(nativeElement.querySelector('router-outlet')).not.toBeNull();
+    expect(nativeElement.querySelector('app-toast-outlet')).not.toBeNull();
+  });
+
+  it('opens the authentication screen from the mobile header login button', async () => {
+    configure(false);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const button = fixture.nativeElement.querySelector(
+      'header button[aria-label="Iniciar sesión"]',
+    ) as HTMLButtonElement;
+
+    expect(button).not.toBeNull();
+    button.click();
+
+    expect(openAuthentication).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the admin shell on every full-screen authentication path', async () => {
+    configure(false);
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    for (const path of ['/auth', '/auth/verify-email', '/auth/reset-password']) {
+      await router.navigateByUrl(path);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const nativeElement: HTMLElement = fixture.nativeElement;
+      expect(nativeElement.querySelector('aside')).toBeNull();
+      expect(nativeElement.querySelector('app-session-bar')).toBeNull();
+      expect(nativeElement.querySelector('router-outlet')).not.toBeNull();
+      expect(nativeElement.querySelector('app-toast-outlet')).not.toBeNull();
+    }
+  });
+
+  it('marks authentication routes as full-screen in route data', () => {
+    for (const path of ['auth', 'auth/verify-email', 'auth/reset-password']) {
+      const route = routes.find((candidate) => candidate.path === path);
+      expect(route?.data).toEqual({ fullScreen: true });
+    }
   });
 });

@@ -1,0 +1,256 @@
+@if (registeredEmail()) {
+  <div class="flex min-w-0 flex-col gap-4" role="status" aria-live="polite">
+    <p
+      class="rounded-md border border-accent bg-muted/40 p-3 text-sm leading-6 text-foreground"
+    >
+      Tu cuenta quedó creada. Verificá tu correo antes de iniciar sesión.
+    </p>
+    <app-resend-verification [email]="registeredEmail() ?? ''" />
+  </div>
+} @else {
+  <form class="flex min-w-0 flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="flex min-w-0 flex-col gap-2">
+      <label for="register-email" class="text-sm font-medium text-foreground">
+        Correo electrónico
+      </label>
+      <input
+        id="register-email"
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+        [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+        [attr.aria-describedby]="
+          form.controls.email.touched && form.controls.email.invalid
+            ? 'register-email-error'
+            : null
+        "
+      />
+      @if (form.controls.email.touched && form.controls.email.errors?.['required']) {
+        <p id="register-email-error" class="text-xs text-destructive" role="alert">
+          {{ messages.required }}
+        </p>
+      }
+      @if (form.controls.email.touched && form.controls.email.errors?.['email']) {
+        <p id="register-email-error" class="text-xs text-destructive" role="alert">
+          {{ messages.email }}
+        </p>
+      }
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-2">
+      <label for="register-password" class="text-sm font-medium text-foreground">
+        Contraseña
+      </label>
+      <div class="relative">
+        <input
+          id="register-password"
+          [type]="showPassword() ? 'text' : 'password'"
+          formControlName="password"
+          autocomplete="new-password"
+          class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 pr-11 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          [attr.aria-describedby]="
+            form.controls.password.touched && form.controls.password.invalid
+              ? 'register-password-help register-password-error'
+              : 'register-password-help'
+          "
+        />
+        <button
+          type="button"
+          class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="showPassword()"
+          aria-controls="register-password"
+          (click)="togglePassword()"
+        >
+          <lucide-icon
+            [img]="showPassword() ? eyeOffIcon : eyeIcon"
+            [size]="18"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+      <p id="register-password-help" class="text-xs text-muted-foreground">
+        Mínimo 8 caracteres.
+      </p>
+      @if (form.controls.password.touched && form.controls.password.errors?.['required']) {
+        <p id="register-password-error" class="text-xs text-destructive" role="alert">
+          {{ messages.required }}
+        </p>
+      }
+      @if (
+        form.controls.password.touched && form.controls.password.errors?.['passwordMinLength']
+      ) {
+        <p id="register-password-error" class="text-xs text-destructive" role="alert">
+          {{ messages.passwordMinLength }}
+        </p>
+      }
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-2">
+      <label for="register-confirm" class="text-sm font-medium text-foreground">
+        Repetir contraseña
+      </label>
+      <div class="relative">
+        <input
+          id="register-confirm"
+          [type]="showConfirmation() ? 'text' : 'password'"
+          formControlName="confirm"
+          autocomplete="new-password"
+          class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 pr-11 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-invalid]="
+            (form.controls.confirm.touched && form.controls.confirm.invalid) ||
+            form.errors?.['passwordMismatch']
+          "
+          [attr.aria-describedby]="
+            (form.controls.confirm.touched && form.controls.confirm.invalid) ||
+            form.errors?.['passwordMismatch']
+              ? 'register-confirm-error'
+              : null
+          "
+        />
+        <button
+          type="button"
+          class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-label]="
+            showConfirmation()
+              ? 'Ocultar confirmación de contraseña'
+              : 'Mostrar confirmación de contraseña'
+          "
+          [attr.aria-pressed]="showConfirmation()"
+          aria-controls="register-confirm"
+          (click)="toggleConfirmation()"
+        >
+          <lucide-icon
+            [img]="showConfirmation() ? eyeOffIcon : eyeIcon"
+            [size]="18"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+      @if (form.controls.confirm.touched && form.controls.confirm.errors?.['required']) {
+        <p id="register-confirm-error" class="text-xs text-destructive" role="alert">
+          {{ messages.required }}
+        </p>
+      }
+      @if (form.controls.confirm.touched && form.errors?.['passwordMismatch']) {
+        <p id="register-confirm-error" class="text-xs text-destructive" role="alert">
+          {{ messages.passwordMismatch }}
+        </p>
+      }
+    </div>
+
+    <div class="grid min-w-0 gap-4 sm:grid-cols-2">
+      <div class="flex min-w-0 flex-col gap-2">
+        <label for="register-name" class="text-sm font-medium text-foreground">Nombre</label>
+        <input
+          id="register-name"
+          type="text"
+          formControlName="name"
+          autocomplete="given-name"
+          class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+          [attr.aria-describedby]="
+            form.controls.name.touched && form.controls.name.invalid
+              ? 'register-name-error'
+              : null
+          "
+        />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <p id="register-name-error" class="text-xs text-destructive" role="alert">
+            {{ messages.required }}
+          </p>
+        }
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-2">
+        <label for="register-surname" class="text-sm font-medium text-foreground">
+          Apellido
+        </label>
+        <input
+          id="register-surname"
+          type="text"
+          formControlName="surname"
+          autocomplete="family-name"
+          class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-invalid]="form.controls.surname.touched && form.controls.surname.invalid"
+          [attr.aria-describedby]="
+            form.controls.surname.touched && form.controls.surname.invalid
+              ? 'register-surname-error'
+              : null
+          "
+        />
+        @if (form.controls.surname.touched && form.controls.surname.invalid) {
+          <p id="register-surname-error" class="text-xs text-destructive" role="alert">
+            {{ messages.required }}
+          </p>
+        }
+      </div>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-2">
+      <label for="register-phone" class="text-sm font-medium text-foreground">
+        Teléfono <span class="text-muted-foreground">(opcional)</span>
+      </label>
+      <input
+        id="register-phone"
+        type="tel"
+        formControlName="phone"
+        autocomplete="tel"
+        class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+        [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid"
+        [attr.aria-describedby]="
+          form.controls.phone.touched && form.controls.phone.invalid
+            ? 'register-phone-help register-phone-error'
+            : 'register-phone-help'
+        "
+      />
+      <p id="register-phone-help" class="text-xs text-muted-foreground">
+        Hasta 30 caracteres. Podés usar dígitos, espacios, +, - y paréntesis.
+      </p>
+      @if (form.controls.phone.touched && form.controls.phone.errors?.['phoneMaxLength']) {
+        <p id="register-phone-error" class="text-xs text-destructive" role="alert">
+          {{ messages.phoneMaxLength }}
+        </p>
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <p class="text-sm text-destructive" role="alert">{{ errorMessage() }}</p>
+    }
+
+    @if (emailAlreadyExists()) {
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          (click)="loginRequested.emit()"
+        >
+          Iniciar sesión
+        </button>
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center justify-center rounded-md border border-accent px-4 text-sm font-medium text-accent focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          (click)="recoveryRequested.emit()"
+        >
+          Recuperar contraseña
+        </button>
+      </div>
+    }
+
+    <button
+      type="submit"
+      class="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+      [disabled]="submitting()"
+    >
+      {{ submitting() ? 'Creando cuenta…' : 'Crear cuenta' }}
+    </button>
+
+    @if (submitting()) {
+      <p class="text-xs text-muted-foreground" role="status" aria-live="polite">
+        Creando tu cuenta…
+      </p>
+    }
+  </form>
+}

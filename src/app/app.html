@@ -1,3 +1,6 @@
+@if (fullScreen()) {
+  <router-outlet />
+} @else {
 <div class="flex h-dvh flex-col overflow-hidden md:flex-row">
   <header
     class="flex items-center gap-2 border-b border-white/20 bg-primary/80 px-3 py-2 backdrop-blur-md md:hidden"
@@ -34,9 +37,9 @@
       <button
         type="button"
         class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md bg-accent text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
-        aria-label="Entrar con Google"
-        title="Entrar con Google"
-        (click)="session.enterWithGoogle()"
+        aria-label="Iniciar sesión"
+        title="Iniciar sesión"
+        (click)="session.openAuthentication()"
       >
         <lucide-icon [img]="loginIcon" [size]="18" aria-hidden="true" />
       </button>
@@ -204,7 +207,7 @@
       [authenticated]="session.authenticated()"
       [name]="session.profile()?.name ?? ''"
       [email]="session.profile()?.email ?? ''"
-      (enterWithGoogle)="session.enterWithGoogle()"
+      (openAuthentication)="session.openAuthentication()"
       (logout)="session.logout()"
     />
   </aside>
@@ -213,5 +216,6 @@
     <router-outlet />
   </main>
 </div>
+}
 
 <app-toast-outlet />

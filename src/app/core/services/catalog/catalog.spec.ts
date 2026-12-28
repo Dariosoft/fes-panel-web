@@ -16,7 +16,7 @@ describe('Catalog', () => {
   let localCatalog: LocalCatalog;
   let httpTesting: HttpTestingController;
   let authenticated: boolean;
-  let enterWithGoogle: ReturnType<typeof vi.fn>;
+  let openAuthentication: ReturnType<typeof vi.fn>;
 
   const productsUrl = `${environment.apiBaseUrl}/panel/catalog/products`;
   const listUrl = (query = 'page=1&size=24'): string => `${productsUrl}?${query}`;
@@ -53,12 +53,12 @@ describe('Catalog', () => {
   beforeEach(() => {
     sessionStorage.clear();
     authenticated = false;
-    enterWithGoogle = vi.fn();
+    openAuthentication = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: Session, useValue: { authenticated: () => authenticated, enterWithGoogle } },
+        { provide: Session, useValue: { authenticated: () => authenticated, openAuthentication } },
       ],
     });
     catalog = TestBed.inject(Catalog);
@@ -392,7 +392,7 @@ describe('Catalog', () => {
       statusText: 'Unauthorized',
     });
 
-    expect(enterWithGoogle).toHaveBeenCalled();
+    expect(openAuthentication).toHaveBeenCalled();
     expect(sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation)).toContain('save');
 
     catalog.resumePending();
@@ -422,7 +422,7 @@ describe('Catalog', () => {
     expect((request.request.body as FormData).get('categoryId')).toBe('category-1');
     request.flush('unauthorized', { status: 401, statusText: 'Unauthorized' });
 
-    expect(enterWithGoogle).toHaveBeenCalled();
+    expect(openAuthentication).toHaveBeenCalled();
     const pending = sessionStorage.getItem(CATALOG_STORAGE_KEYS.pendingOperation);
     expect(pending).toContain('categoryId');
     expect(pending).toContain('category-1');
