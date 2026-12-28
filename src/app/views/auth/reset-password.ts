@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Eye, EyeOff, LucideAngularModule } from 'lucide-angular';
 import { PanelSession } from '../../core/services/session/panel-session';
 import { Session } from '../../core/services/session/session';
 import {
@@ -20,7 +21,7 @@ type TokenRejection = 'invalid' | 'expired';
 @Component({
   selector: 'app-reset-password-view',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, LucideAngularModule],
   templateUrl: './reset-password.html',
 })
 export class ResetPasswordView implements OnInit {
@@ -33,9 +34,13 @@ export class ResetPasswordView implements OnInit {
   protected readonly messages = AUTH_VALIDATION_MESSAGES;
   protected readonly invalidMessage = AUTH_ERROR_MESSAGES.INVALID_TOKEN;
   protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
+  protected readonly showConfirmation = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly tokenRejected = signal<TokenRejection | null>(null);
   protected readonly retryRefresh = signal(false);
+  protected readonly eyeIcon = Eye;
+  protected readonly eyeOffIcon = EyeOff;
   protected hasToken = false;
 
   private token: string | null = null;
@@ -52,6 +57,14 @@ export class ResetPasswordView implements OnInit {
   ngOnInit(): void {
     this.token = this.route.snapshot.queryParamMap.get('token');
     this.hasToken = Boolean(this.token);
+  }
+
+  protected togglePassword(): void {
+    this.showPassword.update((visible) => !visible);
+  }
+
+  protected toggleConfirmation(): void {
+    this.showConfirmation.update((visible) => !visible);
   }
 
   protected submit(): void {

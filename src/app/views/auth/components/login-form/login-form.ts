@@ -1,6 +1,7 @@
 import { Component, inject, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Eye, EyeOff, LucideAngularModule } from 'lucide-angular';
 import { AuthReturnRoute } from '../../../../core/services/auth/auth-return-route';
 import { PanelSession } from '../../../../core/services/session/panel-session';
 import { Session } from '../../../../core/services/session/session';
@@ -18,7 +19,7 @@ import { ResendVerification } from '../resend-verification/resend-verification';
 @Component({
   selector: 'app-login-form',
   standalone: true,
-  imports: [ReactiveFormsModule, ResendVerification],
+  imports: [ReactiveFormsModule, LucideAngularModule, ResendVerification],
   templateUrl: './login-form.html',
 })
 export class LoginForm {
@@ -30,14 +31,21 @@ export class LoginForm {
 
   protected readonly messages = AUTH_VALIDATION_MESSAGES;
   protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly emailNotVerified = signal(false);
+  protected readonly eyeIcon = Eye;
+  protected readonly eyeOffIcon = EyeOff;
   readonly recoveryRequested = output<void>();
 
   protected readonly form = this.formBuilder.nonNullable.group({
     email: ['', [emailValidator]],
     password: ['', [Validators.required]],
   });
+
+  protected togglePassword(): void {
+    this.showPassword.update((visible) => !visible);
+  }
 
   protected submit(): void {
     if (this.submitting()) {

@@ -1,5 +1,6 @@
 import { Component, inject, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Eye, EyeOff, LucideAngularModule } from 'lucide-angular';
 import { RegisterRequest } from '../../../../core/models/auth';
 import { AuthReturnRoute } from '../../../../core/services/auth/auth-return-route';
 import { PanelSession } from '../../../../core/services/session/panel-session';
@@ -20,7 +21,7 @@ import { ResendVerification } from '../resend-verification/resend-verification';
 @Component({
   selector: 'app-register-form',
   standalone: true,
-  imports: [ReactiveFormsModule, ResendVerification],
+  imports: [ReactiveFormsModule, LucideAngularModule, ResendVerification],
   templateUrl: './register-form.html',
 })
 export class RegisterForm {
@@ -30,9 +31,13 @@ export class RegisterForm {
 
   protected readonly messages = AUTH_VALIDATION_MESSAGES;
   protected readonly submitting = signal(false);
+  protected readonly showPassword = signal(false);
+  protected readonly showConfirmation = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly emailAlreadyExists = signal(false);
   protected readonly registeredEmail = signal<string | null>(null);
+  protected readonly eyeIcon = Eye;
+  protected readonly eyeOffIcon = EyeOff;
 
   readonly loginRequested = output<void>();
   readonly recoveryRequested = output<void>();
@@ -48,6 +53,14 @@ export class RegisterForm {
     },
     { validators: passwordMatchValidator },
   );
+
+  protected togglePassword(): void {
+    this.showPassword.update((visible) => !visible);
+  }
+
+  protected toggleConfirmation(): void {
+    this.showConfirmation.update((visible) => !visible);
+  }
 
   protected submit(): void {
     if (this.submitting()) {

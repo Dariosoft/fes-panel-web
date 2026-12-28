@@ -85,6 +85,46 @@ describe('RegisterForm', () => {
     expect(text()).toContain('(opcional)');
   });
 
+  it('toggles password and confirmation visibility independently', async () => {
+    await configure();
+
+    const password = fixture.nativeElement.querySelector(
+      '#register-password',
+    ) as HTMLInputElement;
+    const confirmation = fixture.nativeElement.querySelector(
+      '#register-confirm',
+    ) as HTMLInputElement;
+    const passwordToggle = fixture.nativeElement.querySelector(
+      'button[aria-controls="register-password"]',
+    ) as HTMLButtonElement;
+    const confirmationToggle = fixture.nativeElement.querySelector(
+      'button[aria-controls="register-confirm"]',
+    ) as HTMLButtonElement;
+
+    expect(password.type).toBe('password');
+    expect(confirmation.type).toBe('password');
+
+    passwordToggle.click();
+    fixture.detectChanges();
+
+    expect(password.type).toBe('text');
+    expect(confirmation.type).toBe('password');
+    expect(passwordToggle.getAttribute('aria-label')).toBe('Ocultar contraseña');
+
+    confirmationToggle.click();
+    fixture.detectChanges();
+
+    expect(confirmation.type).toBe('text');
+    expect(confirmationToggle.getAttribute('aria-label')).toBe(
+      'Ocultar confirmación de contraseña',
+    );
+
+    passwordToggle.click();
+    fixture.detectChanges();
+
+    expect(password.type).toBe('password');
+  });
+
   it('blocks submission with Spanish messages when required fields are missing', async () => {
     await configure();
 

@@ -72,6 +72,31 @@ describe('LoginForm', () => {
     router = { navigateByUrl: vi.fn(() => Promise.resolve(true)) };
   });
 
+  it('toggles password visibility', async () => {
+    await configure();
+
+    const password = fixture.nativeElement.querySelector('#login-password') as HTMLInputElement;
+    const toggle = fixture.nativeElement.querySelector(
+      'button[aria-controls="login-password"]',
+    ) as HTMLButtonElement;
+
+    expect(password.type).toBe('password');
+    expect(toggle.getAttribute('aria-label')).toBe('Mostrar contraseña');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(password.type).toBe('text');
+    expect(toggle.getAttribute('aria-label')).toBe('Ocultar contraseña');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(password.type).toBe('password');
+  });
+
   it('renders the email and password fields with labels', async () => {
     await configure();
 

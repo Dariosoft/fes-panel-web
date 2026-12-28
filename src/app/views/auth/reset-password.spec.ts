@@ -93,6 +93,45 @@ describe('ResetPasswordView', () => {
     expect(text()).toContain('Repetir contraseña');
   });
 
+  it('toggles password and confirmation visibility independently', async () => {
+    await configure();
+
+    const password = fixture.nativeElement.querySelector(
+      '#reset-password',
+    ) as HTMLInputElement;
+    const confirmation = fixture.nativeElement.querySelector(
+      '#reset-confirm',
+    ) as HTMLInputElement;
+    const passwordToggle = fixture.nativeElement.querySelector(
+      'button[aria-controls="reset-password"]',
+    ) as HTMLButtonElement;
+    const confirmationToggle = fixture.nativeElement.querySelector(
+      'button[aria-controls="reset-confirm"]',
+    ) as HTMLButtonElement;
+
+    expect(password.type).toBe('password');
+    expect(confirmation.type).toBe('password');
+
+    passwordToggle.click();
+    fixture.detectChanges();
+
+    expect(password.type).toBe('text');
+    expect(confirmation.type).toBe('password');
+
+    confirmationToggle.click();
+    fixture.detectChanges();
+
+    expect(confirmation.type).toBe('text');
+    expect(confirmationToggle.getAttribute('aria-label')).toBe(
+      'Ocultar confirmación de contraseña',
+    );
+
+    confirmationToggle.click();
+    fixture.detectChanges();
+
+    expect(confirmation.type).toBe('password');
+  });
+
   it('validates required fields, minimum length and confirmation match', async () => {
     await configure();
 

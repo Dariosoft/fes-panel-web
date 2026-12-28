@@ -42,19 +42,35 @@
       <label for="register-password" class="text-sm font-medium text-foreground">
         Contraseña
       </label>
-      <input
-        id="register-password"
-        type="password"
-        formControlName="password"
-        autocomplete="new-password"
-        class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-        [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
-        [attr.aria-describedby]="
-          form.controls.password.touched && form.controls.password.invalid
-            ? 'register-password-help register-password-error'
-            : 'register-password-help'
-        "
-      />
+      <div class="relative">
+        <input
+          id="register-password"
+          [type]="showPassword() ? 'text' : 'password'"
+          formControlName="password"
+          autocomplete="new-password"
+          class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 pr-11 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          [attr.aria-describedby]="
+            form.controls.password.touched && form.controls.password.invalid
+              ? 'register-password-help register-password-error'
+              : 'register-password-help'
+          "
+        />
+        <button
+          type="button"
+          class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          [attr.aria-pressed]="showPassword()"
+          aria-controls="register-password"
+          (click)="togglePassword()"
+        >
+          <lucide-icon
+            [img]="showPassword() ? eyeOffIcon : eyeIcon"
+            [size]="18"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
       <p id="register-password-help" class="text-xs text-muted-foreground">
         Mínimo 8 caracteres.
       </p>
@@ -76,23 +92,43 @@
       <label for="register-confirm" class="text-sm font-medium text-foreground">
         Repetir contraseña
       </label>
-      <input
-        id="register-confirm"
-        type="password"
-        formControlName="confirm"
-        autocomplete="new-password"
-        class="min-h-11 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
-        [attr.aria-invalid]="
-          (form.controls.confirm.touched && form.controls.confirm.invalid) ||
-          form.errors?.['passwordMismatch']
-        "
-        [attr.aria-describedby]="
-          (form.controls.confirm.touched && form.controls.confirm.invalid) ||
-          form.errors?.['passwordMismatch']
-            ? 'register-confirm-error'
-            : null
-        "
-      />
+      <div class="relative">
+        <input
+          id="register-confirm"
+          [type]="showConfirmation() ? 'text' : 'password'"
+          formControlName="confirm"
+          autocomplete="new-password"
+          class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 pr-11 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-invalid]="
+            (form.controls.confirm.touched && form.controls.confirm.invalid) ||
+            form.errors?.['passwordMismatch']
+          "
+          [attr.aria-describedby]="
+            (form.controls.confirm.touched && form.controls.confirm.invalid) ||
+            form.errors?.['passwordMismatch']
+              ? 'register-confirm-error'
+              : null
+          "
+        />
+        <button
+          type="button"
+          class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          [attr.aria-label]="
+            showConfirmation()
+              ? 'Ocultar confirmación de contraseña'
+              : 'Mostrar confirmación de contraseña'
+          "
+          [attr.aria-pressed]="showConfirmation()"
+          aria-controls="register-confirm"
+          (click)="toggleConfirmation()"
+        >
+          <lucide-icon
+            [img]="showConfirmation() ? eyeOffIcon : eyeIcon"
+            [size]="18"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
       @if (form.controls.confirm.touched && form.controls.confirm.errors?.['required']) {
         <p id="register-confirm-error" class="text-xs text-destructive" role="alert">
           {{ messages.required }}
