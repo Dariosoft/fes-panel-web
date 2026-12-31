@@ -1,0 +1,42 @@
+<ol class="flex min-w-0 flex-col gap-3" aria-label="Línea de tiempo de la venta">
+  @for (milestone of milestones(); track milestone.status) {
+    <li
+      class="flex min-w-0 items-start gap-3"
+      [class.opacity-60]="!milestone.reached"
+      [attr.data-status]="milestone.status"
+      [attr.data-reached]="milestone.reached"
+    >
+      <span
+        aria-hidden="true"
+        class="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border text-xs"
+        [class.border-accent]="milestone.reached"
+        [class.text-accent]="milestone.reached"
+        [class.border-muted-foreground]="!milestone.reached"
+        [class.text-muted-foreground]="!milestone.reached"
+      >
+        {{ milestone.reached ? '●' : '○' }}
+      </span>
+
+      <div class="flex min-w-0 flex-col gap-0.5">
+        <p
+          class="text-sm font-medium"
+          [class.text-foreground]="milestone.reached"
+          [class.text-muted-foreground]="!milestone.reached"
+        >
+          {{ milestone.label }}
+        </p>
+
+        @if (milestone.reached) {
+          <p class="text-xs text-muted-foreground">
+            {{ milestone.dateLabel }}
+            @if (milestone.actorRole) {
+              <span>· {{ milestone.actorRole }}</span>
+            }
+          </p>
+        } @else {
+          <p class="text-xs text-muted-foreground">Pendiente</p>
+        }
+      </div>
+    </li>
+  }
+</ol>

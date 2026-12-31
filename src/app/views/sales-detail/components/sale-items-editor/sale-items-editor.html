@@ -1,0 +1,96 @@
+<section class="flex min-w-0 flex-col gap-4" aria-label="Ítems del pedido">
+  <ul class="flex min-w-0 flex-col gap-3">
+    @for (item of draft(); track $index; let index = $index) {
+      <li
+        class="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-card/70 p-3"
+        [attr.data-item-id]="item.itemId ?? item.productId"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-foreground">{{ item.name }}</p>
+            <p class="text-xs text-muted-foreground" data-role="price">
+              {{ formatMoney(item.unitPrice, item.currency) }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="inline-flex min-h-11 items-center justify-center rounded-md border border-destructive px-3 text-sm font-medium text-destructive transition-colors duration-200 ease-out hover:bg-destructive/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+            [disabled]="!canRemove(index) || disabled()"
+            (click)="removeItem(index)"
+          >
+            Quitar
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label
+            [for]="'sale-quantity-' + index"
+            class="text-xs font-medium text-foreground"
+          >
+            Cantidad
+          </label>
+          <input
+            [id]="'sale-quantity-' + index"
+            type="number"
+            min="1"
+            step="1"
+            data-role="quantity"
+            [value]="item.quantity"
+            [disabled]="disabled()"
+            [attr.aria-describedby]="
+              quantityError(index) ? 'sale-quantity-' + index + '-error' : null
+            "
+            (input)="onQuantityInput(index, $event)"
+            class="min-h-11 w-24 rounded-md border border-border bg-background px-3 font-mono text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          />
+          @if (quantityError(index)) {
+            <p
+              [id]="'sale-quantity-' + index + '-error'"
+              class="text-xs text-destructive"
+              role="alert"
+            >
+              {{ quantityError(index) }}
+            </p>
+          }
+        </div>
+      </li>
+    }
+  </ul>
+
+  @if (validation().formError) {
+    <p class="text-sm text-destructive" role="alert">{{ validation().formError }}</p>
+  }
+
+  <div class="flex min-w-0 flex-col gap-2">
+    <label for="sale-add-product" class="text-sm font-medium text-foreground">
+      Agregar producto
+    </label>
+    <div class="flex min-w-0 flex-wrap items-end gap-2">
+      <div class="min-w-0 flex-1">
+        <app-select
+          controlId="sale-add-product"
+          [options]="productOptions()"
+          [ngModel]="selectedProductId()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="onProductSelected($event)"
+        />
+      </div>
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center rounded-md border border-accent px-4 text-sm font-medium text-accent transition-colors duration-200 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+        [disabled]="selectedProductId() === '' || disabled()"
+        (click)="addSelectedProduct()"
+      >
+        Agregar
+      </button>
+    </div>
+    @if (!loadingCatalog() && !hasAvailableProducts()) {
+      <p class="text-xs text-muted-foreground">
+        No hay productos publicados disponibles para agregar.
+      </p>
+    }
+    @if (addError()) {
+      <p class="text-xs text-destructive" role="alert">{{ addError() }}</p>
+    }
+  </div>
+</section>
