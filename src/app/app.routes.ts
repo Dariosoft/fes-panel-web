@@ -59,6 +59,24 @@ export const routes: Routes = [
     title: 'Categorías | Friendly E-Shop',
   },
   {
+    path: 'ventas',
+    loadComponent: () =>
+      import('./views/sales-list/sales-list').then((module) => module.SalesListView),
+    title: 'Ventas realizadas | Friendly E-Shop',
+  },
+  {
+    path: 'ventas/:orderId',
+    loadComponent: () =>
+      import('./views/sales-detail/sale-detail').then((module) => module.SaleDetailView),
+    title: 'Detalle de venta | Friendly E-Shop',
+  },
+  {
+    path: 'shop-settings',
+    loadComponent: () =>
+      import('./views/shop-settings/shop-settings').then((module) => module.ShopSettingsView),
+    title: 'Configuraciones de tienda | Friendly E-Shop',
+  },
+  {
     path: '**',
     redirectTo: '',
   },

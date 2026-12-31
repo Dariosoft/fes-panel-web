@@ -218,6 +218,126 @@ describe('App routes', () => {
     }
   });
 
+  it('hides the sales and shop settings navigation without a session', async () => {
+    configure(false);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const nativeElement: HTMLElement = fixture.nativeElement;
+    expect(nativeElement.querySelectorAll('a[href="/ventas"]')).toHaveLength(0);
+    expect(nativeElement.querySelectorAll('a[href="/shop-settings"]')).toHaveLength(0);
+    expect(nativeElement.textContent).not.toContain('Ventas realizadas');
+    expect(nativeElement.textContent).not.toContain('Configuraciones de tienda');
+  });
+
+  it('shows the sales and shop settings navigation in both menus with a session', async () => {
+    configure(true);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const nativeElement: HTMLElement = fixture.nativeElement;
+    const salesLinks = nativeElement.querySelectorAll('a[href="/ventas"]');
+    const settingsLinks = nativeElement.querySelectorAll('a[href="/shop-settings"]');
+
+    expect(salesLinks).toHaveLength(2);
+    salesLinks.forEach((link) => expect(link.textContent).toContain('Ventas realizadas'));
+    expect(settingsLinks).toHaveLength(2);
+    settingsLinks.forEach((link) =>
+      expect(link.textContent).toContain('Configuraciones de tienda'),
+    );
+  });
+
+  it('opens the sales list route with its Spanish document title and sign-in notice', async () => {
+    configure(false);
+
+    await RouterTestingHarness.create('/ventas');
+
+    expect(document.title).toBe('Ventas realizadas | Friendly E-Shop');
+    expect(document.body.textContent).toContain(
+      'Iniciá sesión para ver las ventas realizadas de tu tienda.',
+    );
+  });
+
+  it('opens the sale detail route with its Spanish document title and sign-in notice', async () => {
+    configure(false);
+
+    await RouterTestingHarness.create('/ventas/order-1');
+
+    expect(document.title).toBe('Detalle de venta | Friendly E-Shop');
+    expect(document.body.textContent).toContain(
+      'Iniciá sesión para ver el detalle de esta venta.',
+    );
+  });
+
+  it('opens the shop settings route with its Spanish document title and sign-in notice', async () => {
+    configure(false);
+
+    await RouterTestingHarness.create('/shop-settings');
+
+    expect(document.title).toBe('Configuraciones de tienda | Friendly E-Shop');
+    expect(document.body.textContent).toContain(
+      'Iniciá sesión para gestionar la configuración de tu tienda.',
+    );
+  });
+
+  it('navigates to the sales and shop settings routes from the navigation links', async () => {
+    configure(true);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const salesLink = fixture.nativeElement.querySelector(
+      'aside a[href="/ventas"]',
+    ) as HTMLAnchorElement;
+    salesLink.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/ventas');
+
+    const settingsLink = fixture.nativeElement.querySelector(
+      'aside a[href="/shop-settings"]',
+    ) as HTMLAnchorElement;
+    settingsLink.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/shop-settings');
+  });
+
+  it('keeps the admin shell around every new operational route', async () => {
+    configure(true);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const router = TestBed.inject(Router);
+
+    for (const path of ['/ventas', '/ventas/order-1', '/shop-settings']) {
+      await router.navigateByUrl(path);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('aside')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('app-session-bar')).not.toBeNull();
+    }
+  });
+
+  it('keeps the admin shell around the new operational routes', async () => {
+    configure(true);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await TestBed.inject(Router).navigateByUrl('/ventas');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const nativeElement: HTMLElement = fixture.nativeElement;
+    expect(nativeElement.querySelector('aside')).not.toBeNull();
+    expect(nativeElement.querySelector('app-session-bar')).not.toBeNull();
+  });
+
   it('marks authentication routes as full-screen in route data', () => {
     for (const path of ['auth', 'auth/verify-email', 'auth/reset-password']) {
       const route = routes.find((candidate) => candidate.path === path);

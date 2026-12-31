@@ -1,0 +1,71 @@
+<app-page-layout>
+  <div pageTitle>
+    <p class="font-mono text-xs tracking-widest text-accent uppercase">Ventas</p>
+    <h1 class="mt-2 font-mono text-2xl leading-tight font-medium text-foreground md:text-3xl">
+      Ventas realizadas
+    </h1>
+  </div>
+
+  @if (!authenticated()) {
+    <div class="rounded-md border border-white/20 bg-card/80 p-4 backdrop-blur-md">
+      <p class="text-sm leading-6 text-muted-foreground">
+        Iniciá sesión para ver las ventas realizadas de tu tienda.
+      </p>
+      <button
+        type="button"
+        class="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+        (click)="session.openAuthentication()"
+      >
+        Iniciar sesión
+      </button>
+    </div>
+  } @else {
+    @if (loading()) {
+      <p class="text-sm text-muted-foreground" role="status" aria-busy="true">
+        Cargando ventas…
+      </p>
+    }
+
+    @if (!loading() && error()) {
+      <div
+        class="flex flex-col items-start gap-3 rounded-md border border-destructive bg-card p-4"
+        role="alert"
+      >
+        <p class="text-sm text-foreground">{{ error() }}</p>
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          (click)="retry()"
+        >
+          Reintentar
+        </button>
+      </div>
+    }
+
+    @if (!loading() && !error() && sales().length === 0) {
+      <div class="rounded-md border border-dashed border-border p-5 text-center">
+        <p class="text-sm leading-6 text-muted-foreground">
+          Todavía no tenés ventas realizadas.
+        </p>
+      </div>
+    }
+
+    @if (sales().length > 0) {
+      <section class="flex min-w-0 flex-col gap-3" aria-label="Listado de ventas realizadas">
+        <ul class="flex min-w-0 flex-col gap-3">
+          @for (sale of sales(); track sale.orderId) {
+            <li class="min-w-0">
+              <app-sale-summary-card [sale]="sale" />
+            </li>
+          }
+        </ul>
+
+        <app-catalog-pagination
+          [page]="page()"
+          [totalPages]="totalPages()"
+          (pageSelected)="selectPage($event)"
+        />
+      </section>
+    }
+  }
+</app-page-layout>

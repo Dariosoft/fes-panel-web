@@ -1,0 +1,175 @@
+<app-page-layout [footer]="authenticated()">
+  <div pageTitle>
+    <p class="font-mono text-xs tracking-widest text-accent uppercase">Tienda</p>
+    <h1 class="mt-2 font-mono text-2xl leading-tight font-medium text-foreground md:text-3xl">
+      Configuraciones de tienda
+    </h1>
+  </div>
+
+  @if (authenticated() && showForm()) {
+    <div pageActions class="hidden shrink-0 items-end gap-2 sm:flex">
+      <button
+        type="submit"
+        form="shop-settings-form"
+        class="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+        [disabled]="store.saving() || hasErrors()"
+      >
+        {{ store.saving() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  }
+
+  @if (!authenticated()) {
+    <div class="rounded-md border border-white/20 bg-card/80 p-4 backdrop-blur-md">
+      <p class="text-sm leading-6 text-muted-foreground">
+        Iniciá sesión para gestionar la configuración de tu tienda.
+      </p>
+      <button
+        type="button"
+        class="mt-4 inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring motion-reduce:transition-none"
+        (click)="session.openAuthentication()"
+      >
+        Iniciar sesión
+      </button>
+    </div>
+  } @else {
+    @if (store.loading()) {
+      <p class="text-sm text-muted-foreground" role="status" aria-busy="true">
+        Cargando configuración de tu tienda…
+      </p>
+    }
+
+    @if (!store.loading() && store.loadError()) {
+      <div
+        class="flex flex-col items-start gap-3 rounded-md border border-destructive bg-card p-4"
+        role="alert"
+      >
+        <p class="text-sm text-foreground">{{ store.loadError() }}</p>
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+          (click)="retry()"
+        >
+          Reintentar
+        </button>
+      </div>
+    }
+
+    @if (showForm()) {
+      <form
+        id="shop-settings-form"
+        class="flex min-w-0 max-w-2xl flex-col gap-5"
+        [formGroup]="form"
+        (ngSubmit)="save()"
+      >
+        <div class="flex min-w-0 flex-col gap-2">
+          <div class="flex min-h-6 items-center gap-1">
+            <label for="shop-spec-whatsapp" class="text-sm font-medium text-foreground">
+              {{ labels.whatsappPhone }}
+            </label>
+            <app-help-hint
+              [text]="helpHints.whatsappPhone"
+              [label]="'Más información sobre ' + labels.whatsappPhone"
+            />
+          </div>
+          <input
+            id="shop-spec-whatsapp"
+            type="tel"
+            inputmode="tel"
+            formControlName="whatsappPhone"
+            [placeholder]="placeholder"
+            [attr.aria-describedby]="
+              fieldError('whatsappPhone') ? 'shop-spec-whatsapp-error' : null
+            "
+            class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            (blur)="markTouched('whatsappPhone')"
+          />
+          @if (fieldError('whatsappPhone')) {
+            <p id="shop-spec-whatsapp-error" class="text-xs text-destructive" role="alert">
+              {{ fieldError('whatsappPhone') }}
+            </p>
+          }
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-2">
+          <div class="flex min-h-6 items-center gap-1">
+            <label for="shop-spec-email" class="text-sm font-medium text-foreground">
+              {{ labels.contactEmail }}
+            </label>
+            <app-help-hint
+              [text]="helpHints.contactEmail"
+              [label]="'Más información sobre ' + labels.contactEmail"
+            />
+          </div>
+          <input
+            id="shop-spec-email"
+            type="email"
+            formControlName="contactEmail"
+            autocomplete="email"
+            [attr.aria-describedby]="
+              fieldError('contactEmail') ? 'shop-spec-email-error' : null
+            "
+            class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+            (blur)="markTouched('contactEmail')"
+          />
+          @if (fieldError('contactEmail')) {
+            <p id="shop-spec-email-error" class="text-xs text-destructive" role="alert">
+              {{ fieldError('contactEmail') }}
+            </p>
+          }
+        </div>
+
+        <fieldset
+          class="flex min-w-0 flex-col gap-2"
+          [attr.aria-describedby]="
+            fieldError('contactMethod') ? 'shop-spec-method-error' : null
+          "
+        >
+          <legend class="flex items-center gap-1 p-0 text-sm font-medium text-foreground">
+            <span>{{ labels.contactMethod }}</span>
+            <app-help-hint
+              [text]="helpHints.contactMethod"
+              [label]="'Más información sobre ' + labels.contactMethod"
+            />
+          </legend>
+          <div class="flex min-w-0 flex-wrap gap-4">
+            @for (method of contactMethods; track method.value) {
+              <label
+                class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-foreground"
+              >
+                <input
+                  type="radio"
+                  formControlName="contactMethod"
+                  [value]="method.value"
+                  [attr.value]="method.value"
+                  name="contactMethod"
+                  class="size-4 cursor-pointer accent-[#22c55e] focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  (blur)="markTouched('contactMethod')"
+                />
+                <span>{{ method.label }}</span>
+              </label>
+            }
+          </div>
+          @if (fieldError('contactMethod')) {
+            <p id="shop-spec-method-error" class="text-xs text-destructive" role="alert">
+              {{ fieldError('contactMethod') }}
+            </p>
+          }
+        </fieldset>
+      </form>
+    }
+  }
+
+  @if (authenticated() && showForm()) {
+    <div pageFooter class="flex border-t border-border bg-background py-3 sm:hidden">
+      <button
+        type="submit"
+        form="shop-settings-form"
+        class="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-200 ease-out hover:bg-accent/90 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+        [disabled]="store.saving() || hasErrors()"
+      >
+        {{ store.saving() ? 'Guardando…' : 'Guardar' }}
+      </button>
+    </div>
+  }
+</app-page-layout>

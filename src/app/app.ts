@@ -19,6 +19,8 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
+  Receipt,
+  Settings,
   Store,
   Tags,
   X,
@@ -72,6 +74,8 @@ export class App {
   protected readonly catalogIcon = Boxes;
   protected readonly shopIcon = Store;
   protected readonly categoriesIcon = Tags;
+  protected readonly salesIcon = Receipt;
+  protected readonly shopSettingsIcon = Settings;
   protected readonly collapseIcon = ChevronLeft;
   protected readonly expandIcon = ChevronRight;
   protected readonly menuIcon = Menu;
